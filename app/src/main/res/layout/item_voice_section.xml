@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="14dp" android:layout_marginBottom="10dp" android:background="@drawable/bg_card">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/tvVoiceSecNum" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="10dp" android:paddingVertical="3dp" android:background="@drawable/bg_pill_gold" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvVoiceSecName" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/tvVoiceSecBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#00E5FF" android:textSize="10sp" android:textStyle="bold" />
+    </LinearLayout>
+    <TextView android:id="@+id/tvVoiceSecText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#CBD5E1" android:textSize="13sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+        <Button android:id="@+id/btnVoiceSecPlay" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_cyan" android:text="▶ Play" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
+        <Button android:id="@+id/btnVoiceSecEleven" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_purple" android:text="⚡ ElevenLabs" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="11sp" />
+        <Button android:id="@+id/btnVoiceSecRec" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="🎙 My Voice" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" />
+        <Button android:id="@+id/btnVoiceSecDel" android:layout_width="40dp" android:layout_height="36dp" android:background="@drawable/bg_btn_surface" android:text="✕" android:textColor="#FB7185" android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

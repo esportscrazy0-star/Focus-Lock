@@ -1,0 +1,562 @@
+package com.personal.transformos
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+data class RoutineTask(
+    val id: String,
+    val title: String,
+    val pillar: String, // LOOK, BODY, MONEY, POWER, NAMAJ, BUSINESS
+    val done: Boolean
+)
+
+data class MediaReminder(
+    val id: String,
+    val title: String,
+    val textNote: String,
+    val mediaType: String, // TEXT, PHOTO, VIDEO
+    val mediaUri: String,
+    val timeHHMM: String,
+    val repeatDaily: Boolean,
+    val enabled: Boolean
+)
+
+data class VoiceSection(
+    val id: String,
+    val sectionNumber: Int,
+    val name: String,
+    val text: String,
+    val audioPath: String, // local mp3/m4a file path if ElevenLabs or Recorded
+    val audioSource: String // TTS, ELEVENLABS, RECORDED
+)
+
+class TransformStore(context: Context) {
+    private val prefs = context.getSharedPreferences("transform_os_6month_v1", Context.MODE_PRIVATE)
+
+    companion object {
+        const val INSTA_DEFAULT_LIMIT_MIN = 45
+        const val INSTA_HARD_MAX_MIN = 60 // NEVER allowed above 1 hour!
+        const val INSTA_MIN_LIMIT_MIN = 5
+        const val GLASS_ML = 250
+        const val CHALLENGE_DAYS = 180
+        const val WEAKNESS_KILL_DAYS = 7
+
+        val INSTAGRAM_PKGS = setOf("com.instagram.android", "com.instagram.lite")
+
+        val DEFAULT_SOCIAL_BLOCKED = setOf(
+            "com.instagram.android",
+            "com.instagram.lite",
+            "com.facebook.katana",
+            "com.facebook.lite",
+            "com.snapchat.android",
+            "com.zhiliaoapp.musically",
+            "com.twitter.android",
+            "com.reddit.frontpage",
+            "com.google.android.youtube"
+        )
+
+        val ESSENTIAL_PACKAGES = setOf(
+            "com.whatsapp", "com.whatsapp.w4b",
+            "com.google.android.dialer", "com.android.dialer", "com.samsung.android.dialer",
+            "com.google.android.apps.maps",
+            "com.google.android.apps.nbu.paisa.user", "com.phonepe.app", "net.one97.paytm", "in.org.npci.upiapp",
+            "com.android.camera", "com.android.camera2", "com.google.android.GoogleCamera", "com.sec.android.app.camera",
+            "com.android.systemui", "com.android.launcher", "com.android.launcher3",
+            "com.google.android.apps.nexuslauncher", "com.miui.home", "com.sec.android.app.launcher",
+            "com.oppo.launcher", "com.bbk.launcher2", "com.oneplus.launcher", "com.transsion.hilauncher"
+        )
+
+        val DEFAULT_ROUTINE = listOf(
+            Triple("5 Waqt Namaj (Fajr, Zuhr, Asr, Maghrib, Isha)", "NAMAJ", false),
+            Triple("Hard Home Workout / Gym (45–60 min)", "BODY", false),
+            Triple("Business Build / YouTube Content Creation", "BUSINESS", false),
+            Triple("Look, Grooming & Hair/Skin Routine", "LOOK", false),
+            Triple("Money Skill / Video Editing (60 min)", "MONEY", false),
+            Triple("Mind Power & Book Reading (2 Hours)", "POWER", false)
+        )
+    }
+
+    fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    fun ensureInitializedAndRollover() {
+        val today = todayKey()
+        if (prefs.getString("challenge_start_date", "").isNullOrEmpty()) {
+            prefs.edit().putString("challenge_start_date", today).apply()
+        }
+        if (prefs.getString("routine_tasks_json", "").isNullOrEmpty()) {
+            val arr = JSONArray()
+            for ((title, pillar, done) in DEFAULT_ROUTINE) {
+                arr.put(JSONObject().apply {
+                    put("id", UUID.randomUUID().toString())
+                    put("title", title)
+                    put("pillar", pillar)
+                    put("done", done)
+                })
+            }
+            prefs.edit().putString("routine_tasks_json", arr.toString()).apply()
+        }
+
+        val lastDate = prefs.getString("active_date", "")
+        if (lastDate != today) {
+            if (!lastDate.isNullOrEmpty()) {
+                // Save yesterday's final daily score & missed list before resetting ticks
+                val yTasks = getRoutineTasksRaw()
+                val yDone = yTasks.count { it.done }
+                val yPct = if (yTasks.isEmpty()) 0 else (yDone * 100) / yTasks.size
+                saveDayScoreHistory(lastDate, yPct)
+
+                val yMissed = yTasks.filter { !it.done }.map { it.title }
+                val missedArr = JSONArray()
+                yMissed.forEach { missedArr.put(it) }
+                prefs.edit().putString("yesterday_missed_tasks_json", missedArr.toString()).apply()
+
+                // Rollover today's mistakes into yesterday's mistakes for Zero-Repeat Guard
+                val prevTodayMistakes = prefs.getString("today_mistakes_json", "[]") ?: "[]"
+                if (prevTodayMistakes != "[]") {
+                    prefs.edit().putString("yesterday_mistakes_json", prevTodayMistakes).apply()
+                }
+            }
+
+            // Reset daily task checkmarks (keep user's custom routine list!)
+            val resetArr = JSONArray()
+            for (t in getRoutineTasksRaw()) {
+                resetArr.put(JSONObject().apply {
+                    put("id", t.id)
+                    put("title", t.title)
+                    put("pillar", t.pillar)
+                    put("done", false)
+                })
+            }
+
+            prefs.edit()
+                .putString("active_date", today)
+                .putString("routine_tasks_json", resetArr.toString())
+                .putInt("insta_used_sec", 0)
+                .putInt("water_glasses_today", 0)
+                .putInt("porn_blocks_today", 0)
+                .putString("today_work_log", "")
+                .putString("today_mistakes_json", "[]")
+                .putStringSet("fired_triggers", emptySet())
+                .putStringSet("past_excuses", emptySet())
+                .apply()
+        }
+    }
+
+    // ── 6-Month Challenge Day & 10AM/6PM Pop-up Settings ────────────────────
+    fun getChallengeDay(): Int {
+        ensureInitializedAndRollover()
+        val startStr = prefs.getString("challenge_start_date", todayKey()) ?: todayKey()
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val startMs = sdf.parse(startStr)?.time ?: System.currentTimeMillis()
+            val diffDays = ((System.currentTimeMillis() - startMs) / 86_400_000L).toInt() + 1
+            diffDays.coerceIn(1, CHALLENGE_DAYS)
+        } catch (_: Exception) { 1 }
+    }
+
+    fun isChallengePopupEnabled(): Boolean = prefs.getBoolean("challenge_popup_enabled", true)
+    fun setChallengePopupEnabled(v: Boolean) = prefs.edit().putBoolean("challenge_popup_enabled", v).apply()
+
+    // ── Dynamic Daily Routine (Add / Remove / Tick) ─────────────────────────
+    private fun getRoutineTasksRaw(): MutableList<RoutineTask> {
+        val raw = prefs.getString("routine_tasks_json", "[]") ?: "[]"
+        val out = mutableListOf<RoutineTask>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(
+                    RoutineTask(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        title = o.optString("title", "Task"),
+                        pillar = o.optString("pillar", "POWER"),
+                        done = o.optBoolean("done", false)
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    fun getRoutineTasks(): MutableList<RoutineTask> {
+        ensureInitializedAndRollover()
+        return getRoutineTasksRaw()
+    }
+
+    private fun saveRoutineTasks(list: List<RoutineTask>) {
+        val arr = JSONArray()
+        for (t in list) {
+            arr.put(JSONObject().apply {
+                put("id", t.id)
+                put("title", t.title)
+                put("pillar", t.pillar)
+                put("done", t.done)
+            })
+        }
+        prefs.edit().putString("routine_tasks_json", arr.toString()).apply()
+        val pct = if (list.isEmpty()) 0 else (list.count { it.done } * 100) / list.size
+        saveDayScoreHistory(todayKey(), pct)
+    }
+
+    fun addRoutineTask(title: String, pillar: String) {
+        val list = getRoutineTasks()
+        list.add(RoutineTask(UUID.randomUUID().toString(), title.trim(), pillar.uppercase(Locale.US), false))
+        saveRoutineTasks(list)
+    }
+
+    fun toggleRoutineTask(id: String, done: Boolean) {
+        val list = getRoutineTasks().map { if (it.id == id) it.copy(done = done) else it }
+        saveRoutineTasks(list)
+    }
+
+    fun deleteRoutineTask(id: String) {
+        val list = getRoutineTasks().filterNot { it.id == id }
+        saveRoutineTasks(list)
+    }
+
+    // ── 4 LIVE PROGRESS BARS (Daily / Weekly / 6-Month / Missed) ────────────
+    private fun saveDayScoreHistory(dateKey: String, pct: Int) {
+        val obj = try { JSONObject(prefs.getString("score_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        obj.put(dateKey, pct.coerceIn(0, 100))
+        prefs.edit().putString("score_history_json", obj.toString()).apply()
+    }
+
+    fun getDailyProgressPct(): Int {
+        val tasks = getRoutineTasks()
+        if (tasks.isEmpty()) return 0
+        return (tasks.count { it.done } * 100) / tasks.size
+    }
+
+    fun getWeeklyProgressPct(): Int {
+        ensureInitializedAndRollover()
+        val obj = try { JSONObject(prefs.getString("score_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance()
+        var sum = 0
+        var count = 0
+        for (i in 0 until 7) {
+            val k = sdf.format(cal.time)
+            if (k == todayKey()) {
+                sum += getDailyProgressPct()
+                count++
+            } else if (obj.has(k)) {
+                sum += obj.optInt(k, 0)
+                count++
+            }
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+        }
+        return if (count == 0) getDailyProgressPct() else (sum / count).coerceIn(0, 100)
+    }
+
+    fun getSixMonthProgressPct(): Int {
+        val day = getChallengeDay()
+        val timePct = (day * 100) / CHALLENGE_DAYS
+        val obj = try { JSONObject(prefs.getString("score_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        var sum = getDailyProgressPct()
+        var cnt = 1
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            if (k != todayKey()) { sum += obj.optInt(k, 0); cnt++ }
+        }
+        val consistencyPct = sum / cnt
+        // Combine timeline progress & execution consistency for honest 6-month bar
+        return ((timePct * 0.4) + (consistencyPct * 0.6)).toInt().coerceIn(1, 100)
+    }
+
+    fun getMissedProgressPct(): Int {
+        val tasks = getRoutineTasks()
+        if (tasks.isEmpty()) return 0
+        return (tasks.count { !it.done } * 100) / tasks.size
+    }
+
+    fun getMissedTasksSummary(): String {
+        val todayMissed = getRoutineTasks().filter { !it.done }.map { "• [TODAY] ${it.title}" }
+        val yArr = try { JSONArray(prefs.getString("yesterday_missed_tasks_json", "[]")) } catch (_: Exception) { JSONArray() }
+        val yMissed = (0 until yArr.length()).map { "• [YESTERDAY] ${yArr.optString(it)}" }
+        val all = todayMissed + yMissed
+        return if (all.isEmpty()) "Zero missed tasks! Pure 100% execution!" else all.joinToString("\n")
+    }
+
+    // ── Water Tracker (3L / 3.5L / 4L + Glass-Wise Full-Screen Pop-Up) ──────
+    fun getWaterTargetMl(): Int = prefs.getInt("water_target_ml", 3500)
+    fun setWaterTargetMl(ml: Int) = prefs.edit().putInt("water_target_ml", ml.coerceIn(2000, 6000)).apply()
+    fun getWaterTargetGlasses(): Int = (getWaterTargetMl() + GLASS_ML - 1) / GLASS_ML
+    fun getWaterGlassesToday(): Int { ensureInitializedAndRollover(); return prefs.getInt("water_glasses_today", 0) }
+    fun addWaterGlass(delta: Int = 1) {
+        ensureInitializedAndRollover()
+        val next = (getWaterGlassesToday() + delta).coerceAtLeast(0)
+        prefs.edit().putInt("water_glasses_today", next).putLong("last_water_alert_ts", System.currentTimeMillis()).apply()
+    }
+    fun getWaterMlToday(): Int = getWaterGlassesToday() * GLASS_ML
+    fun getWaterProgressPct(): Int = ((getWaterMlToday() * 100) / getWaterTargetMl()).coerceIn(0, 100)
+    fun isWaterAlertsEnabled(): Boolean = prefs.getBoolean("water_alerts_enabled", true)
+    fun setWaterAlertsEnabled(v: Boolean) = prefs.edit().putBoolean("water_alerts_enabled", v).apply()
+    fun getWaterIntervalMin(): Int {
+        // Spread glasses smoothly across 15 waking hours (7:00 AM -> 10:00 PM)
+        val glasses = getWaterTargetGlasses().coerceAtLeast(8)
+        return (900 / glasses).coerceIn(35, 110)
+    }
+    fun getLastWaterAlertTs(): Long = prefs.getLong("last_water_alert_ts", 0L)
+    fun setLastWaterAlertTs(ts: Long) = prefs.edit().putLong("last_water_alert_ts", ts).apply()
+
+    // ── Instagram Daily Limit (45m Default, HARD MAX 60m, Lowerable Anytime) ─
+    fun getInstaDailyLimitMin(): Int = prefs.getInt("insta_daily_limit_min", INSTA_DEFAULT_LIMIT_MIN).coerceIn(INSTA_MIN_LIMIT_MIN, INSTA_HARD_MAX_MIN)
+    fun setInstaDailyLimitMin(min: Int) {
+        // Hard cap enforced: NEVER above 60 minutes (1 Hour)!
+        val clamped = min.coerceIn(INSTA_MIN_LIMIT_MIN, INSTA_HARD_MAX_MIN)
+        prefs.edit().putInt("insta_daily_limit_min", clamped).apply()
+    }
+    fun getInstaUsedSec(): Int { ensureInitializedAndRollover(); return prefs.getInt("insta_used_sec", 0) }
+    fun getInstaUsedMin(): Int = getInstaUsedSec() / 60
+    fun addInstaUsedSec(sec: Int) {
+        ensureInitializedAndRollover()
+        prefs.edit().putInt("insta_used_sec", getInstaUsedSec() + sec).apply()
+    }
+    fun isInstaLimitReached(): Boolean = getInstaUsedSec() >= getInstaDailyLimitMin() * 60
+
+    // ── Master App Blocker + Hardcore Mode + Permanent Porn Block ───────────
+    fun getBlockedApps(): Set<String> = prefs.getStringSet("blocked_apps", null)?.toSet() ?: DEFAULT_SOCIAL_BLOCKED
+    fun addBlockedApp(pkg: String) {
+        val s = getBlockedApps().toMutableSet(); s.add(pkg)
+        prefs.edit().putStringSet("blocked_apps", s).apply()
+    }
+    fun removeBlockedApp(pkg: String) {
+        val s = getBlockedApps().toMutableSet(); s.remove(pkg)
+        prefs.edit().putStringSet("blocked_apps", s).apply()
+    }
+    fun isInstagramPkg(pkg: String): Boolean = INSTAGRAM_PKGS.contains(pkg)
+
+    fun getAppTempUnlockUntil(pkg: String): Long = prefs.getLong("unlock_until_$pkg", 0L)
+    fun setAppTempUnlockUntil(pkg: String, ts: Long) = prefs.edit().putLong("unlock_until_$pkg", ts).apply()
+    fun isAppTempUnlocked(pkg: String): Boolean = System.currentTimeMillis() < getAppTempUnlockUntil(pkg)
+
+    fun getHardcoreUntil(): Long = prefs.getLong("hardcore_until", 0L)
+    fun setHardcoreUntil(ts: Long) = prefs.edit().putLong("hardcore_until", ts).apply()
+    fun isHardcoreActive(): Boolean = System.currentTimeMillis() < getHardcoreUntil()
+
+    fun getPornBlocksToday(): Int { ensureInitializedAndRollover(); return prefs.getInt("porn_blocks_today", 0) }
+    fun incPornBlocks() { ensureInitializedAndRollover(); prefs.edit().putInt("porn_blocks_today", getPornBlocksToday() + 1).apply() }
+
+    fun getPastExcuses(): Set<String> { ensureInitializedAndRollover(); return prefs.getStringSet("past_excuses", emptySet())?.toSet() ?: emptySet() }
+    fun addPastExcuse(e: String) {
+        ensureInitializedAndRollover()
+        val s = getPastExcuses().toMutableSet(); s.add(e.lowercase().trim())
+        prefs.edit().putStringSet("past_excuses", s).apply()
+    }
+
+    // ── Custom Media Reminder Vault (Video / Photo / Text + Scheduled Time) ─
+    fun getMediaReminders(): MutableList<MediaReminder> {
+        val raw = prefs.getString("media_reminders_json", "[]") ?: "[]"
+        val out = mutableListOf<MediaReminder>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(
+                    MediaReminder(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        title = o.optString("title", "Reminder"),
+                        textNote = o.optString("textNote", ""),
+                        mediaType = o.optString("mediaType", "TEXT"),
+                        mediaUri = o.optString("mediaUri", ""),
+                        timeHHMM = o.optString("timeHHMM", "10:00"),
+                        repeatDaily = o.optBoolean("repeatDaily", true),
+                        enabled = o.optBoolean("enabled", true)
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    private fun saveMediaReminders(list: List<MediaReminder>) {
+        val arr = JSONArray()
+        for (r in list) {
+            arr.put(JSONObject().apply {
+                put("id", r.id)
+                put("title", r.title)
+                put("textNote", r.textNote)
+                put("mediaType", r.mediaType)
+                put("mediaUri", r.mediaUri)
+                put("timeHHMM", r.timeHHMM)
+                put("repeatDaily", r.repeatDaily)
+                put("enabled", r.enabled)
+            })
+        }
+        prefs.edit().putString("media_reminders_json", arr.toString()).apply()
+    }
+
+    fun addMediaReminder(title: String, note: String, type: String, uri: String, timeHHMM: String, daily: Boolean) {
+        val list = getMediaReminders()
+        list.add(MediaReminder(UUID.randomUUID().toString(), title.trim().ifEmpty { "Reminder" }, note.trim(), type, uri, timeHHMM, daily, true))
+        saveMediaReminders(list)
+    }
+
+    fun toggleMediaReminder(id: String, enabled: Boolean) {
+        saveMediaReminders(getMediaReminders().map { if (it.id == id) it.copy(enabled = enabled) else it })
+    }
+
+    fun deleteMediaReminder(id: String) {
+        saveMediaReminders(getMediaReminders().filterNot { it.id == id })
+    }
+
+    // ── Daily Work, Mistake (Zero-Repeat) & Weakness (Durbolota) Journal ────
+    fun getTodayWorkLog(): String { ensureInitializedAndRollover(); return prefs.getString("today_work_log", "") ?: "" }
+    fun setTodayWorkLog(txt: String) { ensureInitializedAndRollover(); prefs.edit().putString("today_work_log", txt).apply() }
+
+    fun getYesterdayMistakes(): JSONArray { ensureInitializedAndRollover(); return try { JSONArray(prefs.getString("yesterday_mistakes_json", "[]")) } catch (_: Exception) { JSONArray() } }
+    fun getTodayMistakes(): JSONArray { ensureInitializedAndRollover(); return try { JSONArray(prefs.getString("today_mistakes_json", "[]")) } catch (_: Exception) { JSONArray() } }
+
+    fun addTodayMistake(mistake: String, fixRule: String) {
+        ensureInitializedAndRollover()
+        val clean = mistake.trim(); if (clean.isEmpty()) return
+        val arr = getTodayMistakes()
+        arr.put(JSONObject().put("mistake", clean).put("rule", fixRule.trim().ifEmpty { "Pause & execute system rule." }))
+        prefs.edit().putString("today_mistakes_json", arr.toString()).apply()
+    }
+
+    fun clearYesterdayMistakesAsAvoided() {
+        ensureInitializedAndRollover()
+        prefs.edit().putString("yesterday_mistakes_json", "[]").apply()
+    }
+
+    fun formatYesterdayMistakes(): String {
+        val arr = getYesterdayMistakes()
+        if (arr.length() == 0) return ""
+        return (0 until arr.length()).joinToString("\n") { i ->
+            val o = arr.getJSONObject(i)
+            "• ${o.optString("mistake")}\n  → Fix: ${o.optString("rule")}"
+        }
+    }
+
+    fun formatTodayMistakes(): String {
+        val arr = getTodayMistakes()
+        if (arr.length() == 0) return "Aaj ekhono kono bhul log kora hoyni."
+        return (0 until arr.length()).joinToString("\n") { i ->
+            val o = arr.getJSONObject(i)
+            "${i + 1}. ${o.optString("mistake")} → ${o.optString("rule")}"
+        }
+    }
+
+    fun getWeaknesses(): JSONArray = try { JSONArray(prefs.getString("weaknesses_json", "[]")) } catch (_: Exception) { JSONArray() }
+
+    fun addWeakness(title: String, fixPlan: String) {
+        val clean = title.trim(); if (clean.isEmpty()) return
+        val arr = getWeaknesses()
+        arr.put(JSONObject().apply {
+            put("title", clean)
+            put("fix", fixPlan.trim().ifEmpty { "Accepted — 7-day strict elimination mode." })
+            put("clean_days", 0)
+            put("status", "ACTIVE")
+        })
+        prefs.edit().putString("weaknesses_json", arr.toString()).apply()
+    }
+
+    fun updateWeaknessDay(index: Int, cleanDay: Boolean) {
+        val arr = getWeaknesses()
+        val o = arr.optJSONObject(index) ?: return
+        if (cleanDay) {
+            val next = o.optInt("clean_days", 0) + 1
+            o.put("clean_days", next)
+            if (next >= WEAKNESS_KILL_DAYS) o.put("status", "ELIMINATED")
+        } else {
+            o.put("clean_days", 0); o.put("status", "ACTIVE")
+        }
+        prefs.edit().putString("weaknesses_json", arr.toString()).apply()
+    }
+
+    fun formatWeaknesses(): String {
+        val arr = getWeaknesses()
+        if (arr.length() == 0) return "Kono durbolota add kora hoyni. '+ Add & Accept Durbolota' tap koro!"
+        return (0 until arr.length()).joinToString("\n\n") { i ->
+            val o = arr.getJSONObject(i)
+            val badge = if (o.optString("status") == "ELIMINATED") "✅ SHESH!" else "🔥 ${o.optInt("clean_days")}/$WEAKNESS_KILL_DAYS days"
+            "${i + 1}. ${o.optString("title")} [$badge]\n   Fix: ${o.optString("fix")}"
+        }
+    }
+
+    // ── Text-to-Voice Section Vault (1, 2, 3, 4... with Custom Name) ────────
+    fun getVoiceSections(): MutableList<VoiceSection> {
+        val raw = prefs.getString("voice_sections_json", "[]") ?: "[]"
+        val out = mutableListOf<VoiceSection>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(
+                    VoiceSection(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        sectionNumber = o.optInt("num", i + 1),
+                        name = o.optString("name", "Section ${i + 1}"),
+                        text = o.optString("text", ""),
+                        audioPath = o.optString("audioPath", ""),
+                        audioSource = o.optString("audioSource", "TTS")
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    private fun saveVoiceSections(list: List<VoiceSection>) {
+        val arr = JSONArray()
+        list.forEachIndexed { idx, s ->
+            arr.put(JSONObject().apply {
+                put("id", s.id)
+                put("num", idx + 1)
+                put("name", s.name)
+                put("text", s.text)
+                put("audioPath", s.audioPath)
+                put("audioSource", s.audioSource)
+            })
+        }
+        prefs.edit().putString("voice_sections_json", arr.toString()).apply()
+    }
+
+    fun addVoiceSection(name: String, text: String, audioPath: String = "", source: String = "TTS"): VoiceSection {
+        val list = getVoiceSections()
+        val item = VoiceSection(
+            id = UUID.randomUUID().toString(),
+            sectionNumber = list.size + 1,
+            name = name.trim().ifEmpty { "Voice Note #${list.size + 1}" },
+            text = text.trim(),
+            audioPath = audioPath,
+            audioSource = source
+        )
+        list.add(item)
+        saveVoiceSections(list)
+        return item
+    }
+
+    fun updateVoiceSectionAudio(id: String, audioPath: String, source: String) {
+        saveVoiceSections(getVoiceSections().map { if (it.id == id) it.copy(audioPath = audioPath, audioSource = source) else it })
+    }
+
+    fun deleteVoiceSection(id: String) {
+        saveVoiceSections(getVoiceSections().filterNot { it.id == id })
+    }
+
+    // ── Triggers & API Keys (Gemini + ElevenLabs) ───────────────────────────
+    fun hasTriggerFired(tag: String): Boolean { ensureInitializedAndRollover(); return (prefs.getStringSet("fired_triggers", emptySet()) ?: emptySet()).contains(tag) }
+    fun markTriggerFired(tag: String) {
+        ensureInitializedAndRollover()
+        val s = (prefs.getStringSet("fired_triggers", emptySet()) ?: emptySet()).toMutableSet(); s.add(tag)
+        prefs.edit().putStringSet("fired_triggers", s).apply()
+    }
+
+    fun getGeminiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
+    fun setGeminiKey(k: String) = prefs.edit().putString("gemini_api_key", k.trim()).apply()
+
+    fun getElevenLabsKey(): String = prefs.getString("elevenlabs_api_key", "") ?: ""
+    fun setElevenLabsKey(k: String) = prefs.edit().putString("elevenlabs_api_key", k.trim()).apply()
+    // Default popular free premade voice ("Adam" = pNInz6obpgDQGcFmaJgB) — user can paste their own Voice ID!
+    fun getElevenLabsVoiceId(): String = prefs.getString("elevenlabs_voice_id", "pNInz6obpgDQGcFmaJgB") ?: "pNInz6obpgDQGcFmaJgB"
+    fun setElevenLabsVoiceId(v: String) = prefs.edit().putString("elevenlabs_voice_id", v.trim().ifEmpty { "pNInz6obpgDQGcFmaJgB" }).apply()
+}

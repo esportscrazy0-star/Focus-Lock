@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#05070E">
+
+    <!-- Luxury Minimal Header -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp" android:background="#080C17">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="TRANSFORMATION OS" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" android:letterSpacing="0.08" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6-Month Personal Challenge" android:textColor="#64748B" android:textSize="11sp" />
+        </LinearLayout>
+        <TextView android:id="@+id/tvHeaderDay" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="12dp" android:paddingVertical="5dp" android:layout_marginEnd="8dp" android:background="@drawable/bg_pill_gold" android:text="DAY 1 / 180" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" />
+        <Button android:id="@+id/btnTopSettings" android:layout_width="38dp" android:layout_height="38dp" android:background="@drawable/bg_btn_surface" android:text="⚙" android:textColor="#FFFFFF" android:textSize="16sp" />
+    </LinearLayout>
+
+    <!-- Viewport -->
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <!-- ══ TAB 1: HOME (HERO RING + 4 PROGRESS BARS + ROUTINE + WATER) ══ -->
+        <ScrollView android:id="@+id/tabHome" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+                <!-- Hero Dual-Arc Progress Ring Card -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:padding="18dp" android:background="@drawable/bg_card_hero">
+                    <com.personal.transformos.TransformationRingView
+                        android:id="@+id/ringView"
+                        android:layout_width="180dp"
+                        android:layout_height="180dp" />
+                    <TextView android:id="@+id/tvHeroSubtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center" android:text="LOOK • BODY • MONEY • POWER • 5 WAQT NAMAJ • BUSINESS" android:textColor="#FBBF24" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.06" />
+                </LinearLayout>
+
+                <!-- 4 Dedicated Progress Bars Card -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="16dp" android:background="@drawable/bg_card">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="LIVE PROGRESS ENGINE" android:textColor="#94A3B8" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" />
+
+                    <!-- Bar 1: Daily -->
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Daily Routine" android:textColor="#F8FAFC" android:textSize="13sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvDailyPct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0%" android:textColor="#00E5FF" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <ProgressBar android:id="@+id/pbDaily" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="9dp" android:layout_marginTop="5dp" android:max="100" android:progressDrawable="@drawable/prog_cyan" />
+
+                    <!-- Bar 2: Weekly -->
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Weekly Consistency" android:textColor="#F8FAFC" android:textSize="13sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvWeeklyPct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0%" android:textColor="#34D399" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <ProgressBar android:id="@+id/pbWeekly" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="9dp" android:layout_marginTop="5dp" android:max="100" android:progressDrawable="@drawable/prog_emerald" />
+
+                    <!-- Bar 3: 6-Month -->
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="6-Month Transformation" android:textColor="#F8FAFC" android:textSize="13sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvSixMonthPct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1%" android:textColor="#FBBF24" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <ProgressBar android:id="@+id/pbSixMonth" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="9dp" android:layout_marginTop="5dp" android:max="100" android:progressDrawable="@drawable/prog_gold" />
+
+                    <!-- Bar 4: Missed Tasks -->
+                    <LinearLayout android:id="@+id/rowMissedClick" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp">
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Missed Tasks" android:textColor="#FDA4AF" android:textSize="13sp" android:textStyle="bold" />
+                            <TextView android:id="@+id/tvMissedPct" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0% (Tap)" android:textColor="#FB7185" android:textSize="12sp" android:textStyle="bold" />
+                        </LinearLayout>
+                        <ProgressBar android:id="@+id/pbMissed" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="9dp" android:layout_marginTop="5dp" android:max="100" android:progressDrawable="@drawable/prog_rose" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Quick Water Hydration Strip -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="15dp" android:background="@drawable/bg_card_cyan">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:id="@+id/tvWaterQuick" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="💧 0 / 14 Glasses (0.00 / 3.5 L)" android:textColor="#E0F2FE" android:textSize="14sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnDrinkGlassHome" android:layout_width="wrap_content" android:layout_height="34dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_cyan" android:text="+1 Glass" android:textAllCaps="false" android:textColor="#04101B" android:textSize="12sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <ProgressBar android:id="@+id/pbWaterQuick" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="10dp" android:max="100" android:progressDrawable="@drawable/prog_cyan" />
+                </LinearLayout>
+
+                <!-- Dynamic Daily Routine Header & List -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="18dp" android:layout_marginBottom="10dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="TODAY'S ROUTINE" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" android:letterSpacing="0.06" />
+                    <Button android:id="@+id/btnAddRoutine" android:layout_width="wrap_content" android:layout_height="34dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_gold" android:text="+ Add Task" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvRoutine" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ══ TAB 2: SHIELD (PORN BLOCK + INSTA 45m/60m CAP + HARDCORE + APPS) ══ -->
+        <LinearLayout android:id="@+id/tabShield" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp" android:visibility="gone">
+
+            <!-- 4-Check Shield Health -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp" android:background="@drawable/bg_card_rose">
+                <TextView android:id="@+id/tvShieldHealth" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FDA4AF" android:textSize="12sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvPornCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:textColor="#FFE4E6" android:textSize="11sp" />
+                <Button android:id="@+id/btnFixBlocker" android:layout_width="match_parent" android:layout_height="36dp" android:layout_marginTop="8dp" android:background="@drawable/bg_btn_gold" android:text="FIX BLOCKER (4 CHECKS)" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Instagram 45m Default / 60m Hard Cap Card -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="13dp" android:layout_marginTop="10dp" android:background="@drawable/bg_card_gold">
+                <TextView android:id="@+id/tvInstaStats" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FEF3C7" android:textSize="13sp" android:textStyle="bold" />
+                <SeekBar android:id="@+id/sbInstaLimit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:progressTint="#F59E0B" android:thumbTint="#FBBF24" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
+                    <Button android:id="@+id/btnInsta20" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="20m Busy" android:textAllCaps="false" android:textColor="#F8FAFC" android:textSize="11sp" />
+                    <Button android:id="@+id/btnInsta30" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="30m" android:textAllCaps="false" android:textColor="#F8FAFC" android:textSize="11sp" />
+                    <Button android:id="@+id/btnInsta45" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="45m Def" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="11sp" />
+                    <Button android:id="@+id/btnInsta60" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="60m MAX" android:textAllCaps="false" android:textColor="#FB7185" android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Hardcore Mode Card -->
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="12dp" android:layout_marginTop="10dp" android:background="@drawable/bg_card">
+                <TextView android:id="@+id/tvHardcoreStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FB7185" android:textSize="12sp" android:textStyle="bold" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                    <Button android:id="@+id/btnHard1h" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_rose" android:text="Hardcore 1h" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="11sp" />
+                    <Button android:id="@+id/btnHard2h" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_rose" android:text="Hardcore 2h" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="11sp" />
+                    <Button android:id="@+id/btnHard3h" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:background="@drawable/bg_btn_rose" android:text="Hardcore 3h" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Master App Blocker Search & List -->
+            <EditText android:id="@+id/etSearchApps" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="10dp" android:paddingHorizontal="12dp" android:background="@drawable/bg_input" android:hint="Search apps (ON=Instant Lock, OFF=Ask AI)..." android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="12sp" />
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvApps" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" />
+        </LinearLayout>
+
+        <!-- ══ TAB 3: REMIND (10AM/6PM + WATER SCHEDULE + MEDIA VAULT) ══ -->
+        <ScrollView android:id="@+id/tabRemind" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="16dp" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+                <!-- 10:00 AM & 6:00 PM Mandatory 6-Month Challenge Pop-Up -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:background="@drawable/bg_card_gold">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="⚡ 10:00 AM &amp; 6:00 PM Daily Pop-Up" android:textColor="#FBBF24" android:textSize="14sp" android:textStyle="bold" />
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Shows 6-Month Transformation Challenge twice daily" android:textColor="#CBD5E1" android:textSize="11sp" />
+                        </LinearLayout>
+                        <androidx.appcompat.widget.SwitchCompat android:id="@+id/swChallengePopups" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+                    <Button android:id="@+id/btnPreviewChallenge" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_surface" android:text="Preview 10 AM / 6 PM Challenge Pop-Up" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Water Tracking Full-Screen Pop-up Setup -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="15dp" android:background="@drawable/bg_card_cyan">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="💧 Water Full-Screen Alerts + Vibration" android:textColor="#38BDF8" android:textSize="14sp" android:textStyle="bold" />
+                        <androidx.appcompat.widget.SwitchCompat android:id="@+id/swWaterAlerts" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tvWaterSchedInfo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="#E0F2FE" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+                        <Button android:id="@+id/btnWater3L" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="3.0 L" android:textColor="#FFFFFF" android:textSize="12sp" />
+                        <Button android:id="@+id/btnWater35L" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="3.5 L" android:textColor="#00E5FF" android:textSize="12sp" />
+                        <Button android:id="@+id/btnWater4L" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="4.0 L" android:textColor="#FFFFFF" android:textSize="12sp" />
+                    </LinearLayout>
+                    <Button android:id="@+id/btnTestWaterPopup" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_cyan" android:text="Test Full-Screen Water Pop-Up" android:textAllCaps="false" android:textColor="#04101B" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Custom Media Reminder Vault (Video, Photo, Text) -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="18dp" android:layout_marginBottom="10dp">
+                    <TextView android:id="@+id/tvMediaCount" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Scheduled Media Reminders (0)" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                    <Button android:id="@+id/btnAddMediaReminder" android:layout_width="wrap_content" android:layout_height="36dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_gold" android:text="+ New Media" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+                <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvReminders" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ══ TAB 4: MIND (WORK LOG + ZERO-REPEAT MISTAKES + DURBOLOTA) ══ -->
+        <ScrollView android:id="@+id/tabMind" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="16dp" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+
+                <!-- Yesterday's Mistakes Zero-Repeat Warning -->
+                <LinearLayout android:id="@+id/boxYesterdayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:layout_marginBottom="14dp" android:background="@drawable/bg_card_rose" android:visibility="gone">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🚫 KALER BHUL — AAJ REPEAT KORBE NA" android:textColor="#FDA4AF" android:textSize="13sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvYesterdayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="#FFE4E6" android:textSize="13sp" />
+                    <Button android:id="@+id/btnAvoidedMistakes" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_emerald" android:text="Aaj Avoid Korechi ✓" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+
+                <!-- Daily Work & Reflection Journal -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:background="@drawable/bg_card">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="📓 Daily Work &amp; Mistake Journal" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                    <EditText android:id="@+id/etWorkLog" android:layout_width="match_parent" android:layout_height="110dp" android:layout_marginTop="10dp" android:padding="12dp" android:gravity="top|start" android:background="@drawable/bg_input" android:hint="Aaj ki ki kaj korle ar kothay improve korbe likho..." android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="13sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+                        <Button android:id="@+id/btnSaveWorkLog" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:background="@drawable/bg_btn_cyan" android:text="Save Work Log" android:textAllCaps="false" android:textColor="#04101B" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAddMistake" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:background="@drawable/bg_btn_rose" android:text="+ Log Mistake" android:textAllCaps="false" android:textColor="#FFFFFF" android:textStyle="bold" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tvTodayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="#FDA4AF" android:textSize="12sp" />
+                </LinearLayout>
+
+                <!-- Durbolota (Weakness) Eliminator -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_marginBottom="16dp" android:padding="15dp" android:background="@drawable/bg_card_purple">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🎯 Durbolota Eliminator (Find → Accept → 7-Day Shesh)" android:textColor="#DDD6FE" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvWeaknesses" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="#F5F3FF" android:textSize="13sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
+                        <Button android:id="@+id/btnAddWeakness" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:background="@drawable/bg_btn_purple" android:text="+ Accept Durbolota" android:textAllCaps="false" android:textColor="#FFFFFF" android:textStyle="bold" />
+                        <Button android:id="@+id/btnUpdateWeakness" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="Update Streak" android:textAllCaps="false" android:textColor="#FFFFFF" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- ══ TAB 5: VOICE (TEXT-TO-VOICE SECTION VAULT 1, 2, 3, 4...) ══ -->
+        <LinearLayout android:id="@+id/tabVoice" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp" android:background="@drawable/bg_card_purple">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🎙 Text-to-Voice Section Vault (1, 2, 3, 4...)" android:textColor="#DDD6FE" android:textSize="15sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvVoiceVaultSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#94A3B8" android:textSize="12sp" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+                    <Button android:id="@+id/btnAddVoiceSection" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:background="@drawable/bg_btn_gold" android:text="+ Add Section" android:textAllCaps="false" android:textColor="#05070E" android:textStyle="bold" />
+                    <Button android:id="@+id/btnElevenSettings" android:layout_width="wrap_content" android:layout_height="40dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_surface" android:text="⚡ ElevenLabs Key" android:textAllCaps="false" android:textColor="#DDD6FE" android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvVoiceSections" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Sleek Luxury 5-Tab Bottom Navigation Bar -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingHorizontal="8dp" android:paddingVertical="8dp" android:background="@drawable/bg_nav_shell">
+        <Button android:id="@+id/btnNavHome" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@drawable/bg_nav_active" android:text="🏠\nHome" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
+        <Button android:id="@+id/btnNavShield" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="🛡\nShield" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
+        <Button android:id="@+id/btnNavRemind" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="💧\nRemind" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
+        <Button android:id="@+id/btnNavMind" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="🧠\nMind" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
+        <Button android:id="@+id/btnNavVoice" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="🎙\nVoice" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
+    </LinearLayout>
+</LinearLayout>

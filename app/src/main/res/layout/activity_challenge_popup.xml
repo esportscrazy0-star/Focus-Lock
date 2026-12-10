@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center" android:padding="26dp" android:background="#05070E">
+    <TextView android:id="@+id/tvPopupSlot" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingVertical="6dp" android:background="@drawable/bg_pill_gold" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="6-MONTH CHALLENGE" android:textColor="#FFFFFF" android:textSize="28sp" android:textStyle="bold" android:letterSpacing="0.06" />
+    <TextView android:id="@+id/tvPopupDay" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="DAY 1 OF 180" android:textColor="#00E5FF" android:textSize="20sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="24dp" android:padding="18dp" android:background="@drawable/bg_card_gold">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="PERSONAL TRANSFORMATION PILLARS" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center" android:text="LOOK  •  BODY  •  MONEY\nPOWER  •  5 WAQT NAMAJ  •  BUSINESS BUILD" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" android:lineSpacingExtra="6dp" />
+        <ProgressBar android:id="@+id/pbPopupSixM" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="10dp" android:layout_marginTop="16dp" android:max="100" android:progressDrawable="@drawable/prog_gold" />
+        <TextView android:id="@+id/tvPopupStats" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center" android:textColor="#CBD5E1" android:textSize="13sp" />
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:gravity="center" android:text="No excuses. Execute your routine right now." android:textColor="#94A3B8" android:textSize="13sp" />
+    <Button android:id="@+id/btnPopupLockIn" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="28dp" android:background="@drawable/bg_btn_gold" android:text="LOCK IN &amp; EXECUTE" android:textColor="#05070E" android:textSize="15sp" android:textStyle="bold" />
+</LinearLayout>

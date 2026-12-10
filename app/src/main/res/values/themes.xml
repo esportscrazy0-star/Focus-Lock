@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.TransformOS" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#F59E0B</item>
+        <item name="colorPrimaryVariant">#D97706</item>
+        <item name="colorOnPrimary">#070910</item>
+        <item name="colorSecondary">#00E5FF</item>
+        <item name="android:statusBarColor">#05070E</item>
+        <item name="android:navigationBarColor">#090D18</item>
+        <item name="android:windowBackground">#05070E</item>
+    </style>
+</resources>

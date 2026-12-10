@@ -1,0 +1,816 @@
+package com.personal.transformos
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.AlertDialog
+import android.app.TimePickerDialog
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.speech.tts.TextToSpeech
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import java.io.File
+import java.util.Locale
+
+class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+
+    private lateinit var store: TransformStore
+    private lateinit var dpm: DevicePolicyManager
+    private lateinit var adminComponent: ComponentName
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var mediaPlayer: MediaPlayer? = null
+    private var mediaRecorder: MediaRecorder? = null
+    private var recordingSectionId: String? = null
+    private var recordingFilePath: String? = null
+
+    // 5 Main Tabs
+    private lateinit var tabHome: ScrollView
+    private lateinit var tabShield: LinearLayout
+    private lateinit var tabRemind: ScrollView
+    private lateinit var tabMind: ScrollView
+    private lateinit var tabVoice: LinearLayout
+    private lateinit var navButtons: List<Button>
+
+    // Header
+    private lateinit var tvHeaderDay: TextView
+
+    // TAB 1: HOME
+    private lateinit var ringView: TransformationRingView
+    private lateinit var tvHeroSubtitle: TextView
+    private lateinit var pbDaily: ProgressBar
+    private lateinit var tvDailyPct: TextView
+    private lateinit var pbWeekly: ProgressBar
+    private lateinit var tvWeeklyPct: TextView
+    private lateinit var pbSixMonth: ProgressBar
+    private lateinit var tvSixMonthPct: TextView
+    private lateinit var pbMissed: ProgressBar
+    private lateinit var tvMissedPct: TextView
+    private lateinit var tvWaterQuick: TextView
+    private lateinit var pbWaterQuick: ProgressBar
+    private lateinit var rvRoutine: RecyclerView
+    private lateinit var routineAdapter: RoutineAdapter
+
+    // TAB 2: SHIELD
+    private lateinit var tvShieldHealth: TextView
+    private lateinit var btnFixBlocker: Button
+    private lateinit var tvInstaStats: TextView
+    private lateinit var sbInstaLimit: SeekBar
+    private lateinit var tvHardcoreStatus: TextView
+    private lateinit var tvPornCount: TextView
+    private lateinit var etSearchApps: EditText
+    private lateinit var rvApps: RecyclerView
+    private lateinit var appAdapter: AppShieldAdapter
+    private var allApps: List<ShieldAppRow> = emptyList()
+
+    // TAB 3: REMIND (Custom Media Reminders + Water Schedule + 10AM/6PM Challenge)
+    private lateinit var swChallengePopups: SwitchCompat
+    private lateinit var swWaterAlerts: SwitchCompat
+    private lateinit var tvWaterSchedInfo: TextView
+    private lateinit var tvMediaCount: TextView
+    private lateinit var rvReminders: RecyclerView
+    private lateinit var reminderAdapter: MediaReminderAdapter
+
+    // TAB 4: MIND (Yesterday Mistakes + Today Log + Durbolota Eliminator)
+    private lateinit var boxYesterdayMistakes: LinearLayout
+    private lateinit var tvYesterdayMistakes: TextView
+    private lateinit var etWorkLog: EditText
+    private lateinit var tvTodayMistakes: TextView
+    private lateinit var tvWeaknesses: TextView
+
+    // TAB 5: VOICE (Text-to-Voice Section Vault 1, 2, 3, 4...)
+    private lateinit var tvVoiceVaultSub: TextView
+    private lateinit var rvVoiceSections: RecyclerView
+    private lateinit var voiceAdapter: VoiceSectionAdapter
+
+    // Media Picker Callback for New Media Reminder Dialog
+    private var pendingMediaCallback: ((Uri, String) -> Unit)? = null
+    private var pendingMediaType = "PHOTO"
+
+    private val mediaPickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            pendingMediaCallback?.invoke(uri, pendingMediaType)
+        }
+    }
+
+    private val unlockGateLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        loadApps(); refreshUI()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        store = TransformStore(this)
+        store.ensureInitializedAndRollover()
+        dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        adminComponent = ComponentName(this, TransformDeviceAdminReceiver::class.java)
+        tts = TextToSpeech(this, this)
+
+        bindViews()
+        setupListeners()
+        requestBasicPermissions()
+        startBackgroundService()
+        loadApps()
+
+        switchTab(0)
+        refreshUI()
+    }
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            ttsReady = true
+            tts?.language = Locale("en", "IN")
+            tts?.setSpeechRate(1.0f)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshUI()
+    }
+
+    override fun onDestroy() {
+        stopAudioPlayback()
+        stopOwnVoiceRecording(save = false)
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+
+    private fun bindViews() {
+        tvHeaderDay = findViewById(R.id.tvHeaderDay)
+        tabHome = findViewById(R.id.tabHome)
+        tabShield = findViewById(R.id.tabShield)
+        tabRemind = findViewById(R.id.tabRemind)
+        tabMind = findViewById(R.id.tabMind)
+        tabVoice = findViewById(R.id.tabVoice)
+        navButtons = listOf(
+            findViewById(R.id.btnNavHome),
+            findViewById(R.id.btnNavShield),
+            findViewById(R.id.btnNavRemind),
+            findViewById(R.id.btnNavMind),
+            findViewById(R.id.btnNavVoice)
+        )
+
+        ringView = findViewById(R.id.ringView)
+        tvHeroSubtitle = findViewById(R.id.tvHeroSubtitle)
+        pbDaily = findViewById(R.id.pbDaily)
+        tvDailyPct = findViewById(R.id.tvDailyPct)
+        pbWeekly = findViewById(R.id.pbWeekly)
+        tvWeeklyPct = findViewById(R.id.tvWeeklyPct)
+        pbSixMonth = findViewById(R.id.pbSixMonth)
+        tvSixMonthPct = findViewById(R.id.tvSixMonthPct)
+        pbMissed = findViewById(R.id.pbMissed)
+        tvMissedPct = findViewById(R.id.tvMissedPct)
+        tvWaterQuick = findViewById(R.id.tvWaterQuick)
+        pbWaterQuick = findViewById(R.id.pbWaterQuick)
+        rvRoutine = findViewById(R.id.rvRoutine)
+
+        tvShieldHealth = findViewById(R.id.tvShieldHealth)
+        btnFixBlocker = findViewById(R.id.btnFixBlocker)
+        tvInstaStats = findViewById(R.id.tvInstaStats)
+        sbInstaLimit = findViewById(R.id.sbInstaLimit)
+        tvHardcoreStatus = findViewById(R.id.tvHardcoreStatus)
+        tvPornCount = findViewById(R.id.tvPornCount)
+        etSearchApps = findViewById(R.id.etSearchApps)
+        rvApps = findViewById(R.id.rvApps)
+
+        swChallengePopups = findViewById(R.id.swChallengePopups)
+        swWaterAlerts = findViewById(R.id.swWaterAlerts)
+        tvWaterSchedInfo = findViewById(R.id.tvWaterSchedInfo)
+        tvMediaCount = findViewById(R.id.tvMediaCount)
+        rvReminders = findViewById(R.id.rvReminders)
+
+        boxYesterdayMistakes = findViewById(R.id.boxYesterdayMistakes)
+        tvYesterdayMistakes = findViewById(R.id.tvYesterdayMistakes)
+        etWorkLog = findViewById(R.id.etWorkLog)
+        tvTodayMistakes = findViewById(R.id.tvTodayMistakes)
+        tvWeaknesses = findViewById(R.id.tvWeaknesses)
+
+        tvVoiceVaultSub = findViewById(R.id.tvVoiceVaultSub)
+        rvVoiceSections = findViewById(R.id.rvVoiceSections)
+
+        etWorkLog.setText(store.getTodayWorkLog())
+    }
+
+    private fun setupListeners() {
+        navButtons.forEachIndexed { idx, btn -> btn.setOnClickListener { switchTab(idx) } }
+
+        findViewById<Button>(R.id.btnTopSettings).setOnClickListener { showApiAndSettingsDialog() }
+
+        // ── TAB 1: HOME (Routine, 4 Progress Bars, Water Quick) ──────────────
+        findViewById<LinearLayout>(R.id.rowMissedClick).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle("Missed Tasks Breakdown")
+                .setMessage(store.getMissedTasksSummary())
+                .setPositiveButton("OK", null)
+                .show()
+        }
+
+        findViewById<Button>(R.id.btnAddRoutine).setOnClickListener { showAddRoutineDialog() }
+        findViewById<Button>(R.id.btnDrinkGlassHome).setOnClickListener {
+            store.addWaterGlass(1)
+            VibrationHelper.success(this)
+            refreshUI()
+        }
+
+        rvRoutine.layoutManager = LinearLayoutManager(this)
+        rvRoutine.isNestedScrollingEnabled = false
+        routineAdapter = RoutineAdapter(
+            emptyList(),
+            onToggle = { task, done ->
+                store.toggleRoutineTask(task.id, done)
+                if (done) VibrationHelper.tap(this)
+                refreshUI()
+            },
+            onDelete = { task ->
+                AlertDialog.Builder(this)
+                    .setTitle("Remove Routine Task?")
+                    .setMessage("Delete '${task.title}'?")
+                    .setPositiveButton("Remove") { _, _ -> store.deleteRoutineTask(task.id); refreshUI() }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        )
+        rvRoutine.adapter = routineAdapter
+
+        // ── TAB 2: SHIELD (Instagram 45m/60m Cap, Hardcore, App Blocker) ─────
+        btnFixBlocker.setOnClickListener { showPermissionsWizard() }
+
+        // SeekBar 5..60 minutes (HARD MAX 60m — NEVER above 1 Hour!)
+        sbInstaLimit.max = TransformStore.INSTA_HARD_MAX_MIN - TransformStore.INSTA_MIN_LIMIT_MIN
+        sbInstaLimit.progress = store.getInstaDailyLimitMin() - TransformStore.INSTA_MIN_LIMIT_MIN
+        sbInstaLimit.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, prog: Int, fromUser: Boolean) {
+                val mins = (prog + TransformStore.INSTA_MIN_LIMIT_MIN).coerceIn(5, 60)
+                if (fromUser) {
+                    store.setInstaDailyLimitMin(mins)
+                    tvInstaStats.text = "Instagram Today: ${store.getInstaUsedMin()} / $mins min (Hard Max: 60m)"
+                }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                Toast.makeText(this@MainActivity, "Instagram Limit set to ${store.getInstaDailyLimitMin()} min/day (Max 60m)", Toast.LENGTH_SHORT).show()
+            }
+        })
+
+        findViewById<Button>(R.id.btnInsta20).setOnClickListener { setInstaPreset(20) }
+        findViewById<Button>(R.id.btnInsta30).setOnClickListener { setInstaPreset(30) }
+        findViewById<Button>(R.id.btnInsta45).setOnClickListener { setInstaPreset(45) }
+        findViewById<Button>(R.id.btnInsta60).setOnClickListener { setInstaPreset(60) }
+
+        findViewById<Button>(R.id.btnHard1h).setOnClickListener { startHardcore(60) }
+        findViewById<Button>(R.id.btnHard2h).setOnClickListener { startHardcore(120) }
+        findViewById<Button>(R.id.btnHard3h).setOnClickListener { startHardcore(180) }
+
+        rvApps.layoutManager = LinearLayoutManager(this)
+        appAdapter = AppShieldAdapter(emptyList()) { row, wantBlock ->
+            if (wantBlock) {
+                store.addBlockedApp(row.pkg)
+                row.blocked = true
+                Toast.makeText(this, "🛡 ${row.name} LOCKED!", Toast.LENGTH_SHORT).show()
+            } else {
+                appAdapter.notifyDataSetChanged()
+                unlockGateLauncher.launch(Intent(this, UnlockGateActivity::class.java).apply {
+                    putExtra("mode", "REMOVE_APP")
+                    putExtra("target_pkg", row.pkg)
+                    putExtra("target_name", row.name)
+                })
+            }
+        }
+        rvApps.adapter = appAdapter
+
+        etSearchApps.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) { filterApps(s?.toString() ?: "") }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        // ── TAB 3: REMIND (10AM/6PM Challenge + Water + Media Reminders) ─────
+        swChallengePopups.setOnCheckedChangeListener { _, checked -> store.setChallengePopupEnabled(checked) }
+        findViewById<Button>(R.id.btnPreviewChallenge).setOnClickListener {
+            startActivity(Intent(this, ChallengePopupActivity::class.java).putExtra("slot", "10:00 AM / 6:00 PM PREVIEW"))
+        }
+
+        swWaterAlerts.setOnCheckedChangeListener { _, checked -> store.setWaterAlertsEnabled(checked) }
+        findViewById<Button>(R.id.btnWater3L).setOnClickListener { store.setWaterTargetMl(3000); refreshUI() }
+        findViewById<Button>(R.id.btnWater35L).setOnClickListener { store.setWaterTargetMl(3500); refreshUI() }
+        findViewById<Button>(R.id.btnWater4L).setOnClickListener { store.setWaterTargetMl(4000); refreshUI() }
+        findViewById<Button>(R.id.btnTestWaterPopup).setOnClickListener {
+            startActivity(Intent(this, WaterAlertActivity::class.java))
+        }
+
+        findViewById<Button>(R.id.btnAddMediaReminder).setOnClickListener { showAddMediaReminderDialog() }
+        rvReminders.layoutManager = LinearLayoutManager(this)
+        rvReminders.isNestedScrollingEnabled = false
+        reminderAdapter = MediaReminderAdapter(
+            emptyList(),
+            onPreview = { rem ->
+                startActivity(Intent(this, MediaReminderPopupActivity::class.java).apply {
+                    putExtra("title", rem.title); putExtra("note", rem.textNote)
+                    putExtra("media_type", rem.mediaType); putExtra("media_uri", rem.mediaUri)
+                })
+            },
+            onToggle = { rem, on -> store.toggleMediaReminder(rem.id, on); refreshUI() },
+            onDelete = { rem -> store.deleteMediaReminder(rem.id); refreshUI() }
+        )
+        rvReminders.adapter = reminderAdapter
+
+        // ── TAB 4: MIND (Work Log, Zero-Repeat Mistakes, Durbolota) ──────────
+        findViewById<Button>(R.id.btnAvoidedMistakes).setOnClickListener {
+            store.clearYesterdayMistakesAsAvoided(); VibrationHelper.success(this); refreshUI()
+        }
+        findViewById<Button>(R.id.btnSaveWorkLog).setOnClickListener {
+            store.setTodayWorkLog(etWorkLog.text.toString().trim())
+            VibrationHelper.success(this)
+            Toast.makeText(this, "Today's Work Log Saved!", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.btnAddMistake).setOnClickListener { showAddMistakeDialog() }
+        findViewById<Button>(R.id.btnAddWeakness).setOnClickListener { showAddWeaknessDialog() }
+        findViewById<Button>(R.id.btnUpdateWeakness).setOnClickListener { showUpdateWeaknessDialog() }
+
+        // ── TAB 5: VOICE (Text-to-Voice Vault 1, 2, 3, 4...) ─────────────────
+        findViewById<Button>(R.id.btnAddVoiceSection).setOnClickListener { showAddVoiceSectionDialog() }
+        findViewById<Button>(R.id.btnElevenSettings).setOnClickListener { showApiAndSettingsDialog() }
+
+        rvVoiceSections.layoutManager = LinearLayoutManager(this)
+        voiceAdapter = VoiceSectionAdapter(
+            emptyList(),
+            onPlay = { sec -> playVoiceSection(sec) },
+            onElevenLabs = { sec -> generateElevenLabsForSection(sec) },
+            onRecordOwn = { sec -> toggleOwnVoiceRecording(sec) },
+            onDelete = { sec ->
+                AlertDialog.Builder(this)
+                    .setTitle("Delete Section #${sec.sectionNumber}?")
+                    .setMessage("Remove '${sec.name}'?")
+                    .setPositiveButton("Delete") { _, _ ->
+                        if (sec.audioPath.isNotEmpty()) try { File(sec.audioPath).delete() } catch (_: Exception) {}
+                        store.deleteVoiceSection(sec.id); refreshUI()
+                    }
+                    .setNegativeButton("Cancel", null).show()
+            }
+        )
+        rvVoiceSections.adapter = voiceAdapter
+    }
+
+    private fun setInstaPreset(min: Int) {
+        store.setInstaDailyLimitMin(min)
+        sbInstaLimit.progress = store.getInstaDailyLimitMin() - TransformStore.INSTA_MIN_LIMIT_MIN
+        refreshUI()
+        Toast.makeText(this, "Instagram Daily Limit: $min min", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun startHardcore(mins: Int) {
+        AlertDialog.Builder(this)
+            .setTitle("🔥 Activate Hardcore Mode ($mins min)")
+            .setMessage("Zero AI bypass! Timer shesh na hole kono blocked app ba Instagram khulbe na.")
+            .setPositiveButton("LOCK IN") { _, _ ->
+                store.setHardcoreUntil(System.currentTimeMillis() + mins * 60_000L)
+                VibrationHelper.strongAlert(this)
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showAddRoutineDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 12) }
+        val etTask = EditText(this).apply { hint = "Routine task (e.g. 50 Pushups, Cold Shower)" }
+        val pillars = arrayOf("BODY", "LOOK", "MONEY", "POWER", "NAMAJ", "BUSINESS")
+        var pIdx = 0
+        val btnPillar = Button(this).apply { text = "Pillar: ${pillars[pIdx]} (Tap to change)" }
+        btnPillar.setOnClickListener { pIdx = (pIdx + 1) % pillars.size; btnPillar.text = "Pillar: ${pillars[pIdx]}" }
+        lay.addView(etTask); lay.addView(btnPillar)
+
+        AlertDialog.Builder(this)
+            .setTitle("+ Add Daily Routine Task")
+            .setView(lay)
+            .setPositiveButton("ADD") { _, _ ->
+                val t = etTask.text.toString().trim()
+                if (t.isNotEmpty()) { store.addRoutineTask(t, pillars[pIdx]); refreshUI() }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showAddMediaReminderDialog() {
+        var pickedTime = "10:00"
+        var pickedType = "TEXT"
+        var pickedUri = ""
+        var repeatDaily = true
+
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
+        val etTitle = EditText(this).apply { hint = "Reminder Title (e.g. Call Client / Motivation Clip)" }
+        val etNote = EditText(this).apply { hint = "Message / Text to show in pop-up..." }
+        val tvAttached = TextView(this).apply { text = "Attachment: Text Only"; setPadding(0, 10, 0, 10) }
+        val btnPhoto = Button(this).apply { text = "🖼 Attach Photo (Optional)" }
+        val btnVideo = Button(this).apply { text = "🎬 Attach Video .mp4 (Optional)" }
+        val btnTime = Button(this).apply { text = "⏰ Time: $pickedTime (Tap to change)" }
+        val btnRepeat = Button(this).apply { text = "🔁 Repeat: Daily (Tap to toggle)" }
+
+        btnPhoto.setOnClickListener {
+            pendingMediaType = "PHOTO"
+            pendingMediaCallback = { uri, type ->
+                pickedType = type; pickedUri = uri.toString()
+                tvAttached.text = "Attached PHOTO ✓"
+            }
+            mediaPickerLauncher.launch(arrayOf("image/*"))
+        }
+        btnVideo.setOnClickListener {
+            pendingMediaType = "VIDEO"
+            pendingMediaCallback = { uri, type ->
+                pickedType = type; pickedUri = uri.toString()
+                tvAttached.text = "Attached VIDEO ✓"
+            }
+            mediaPickerLauncher.launch(arrayOf("video/*"))
+        }
+        btnTime.setOnClickListener {
+            TimePickerDialog(this, { _, h, m ->
+                pickedTime = String.format(Locale.US, "%02d:%02d", h, m)
+                btnTime.text = "⏰ Time: $pickedTime"
+            }, 10, 0, true).show()
+        }
+        btnRepeat.setOnClickListener {
+            repeatDaily = !repeatDaily
+            btnRepeat.text = if (repeatDaily) "🔁 Repeat: Daily" else "🔁 Repeat: Once Only"
+        }
+
+        lay.addView(etTitle); lay.addView(etNote); lay.addView(tvAttached)
+        lay.addView(btnPhoto); lay.addView(btnVideo); lay.addView(btnTime); lay.addView(btnRepeat)
+
+        AlertDialog.Builder(this)
+            .setTitle("+ New Scheduled Media Reminder")
+            .setView(lay)
+            .setPositiveButton("SAVE REMINDER") { _, _ ->
+                store.addMediaReminder(etTitle.text.toString(), etNote.text.toString(), pickedType, pickedUri, pickedTime, repeatDaily)
+                VibrationHelper.success(this)
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showAddMistakeDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
+        val etM = EditText(this).apply { hint = "Aaj ki bhul hoyeche?" }
+        val etR = EditText(this).apply { hint = "Kaal jate repeat na hoy, ki rule follow korbe?" }
+        lay.addView(etM); lay.addView(etR)
+        AlertDialog.Builder(this).setTitle("Log Today's Mistake (Zero-Repeat)").setView(lay)
+            .setPositiveButton("LOCK FOR TOMORROW") { _, _ ->
+                if (etM.text.isNotBlank()) { store.addTodayMistake(etM.text.toString(), etR.text.toString()); refreshUI() }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showAddWeaknessDialog() {
+        val etW = EditText(this).apply { hint = "Tomar kon durbolota accept kore shesh korte chao?" }
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12); addView(etW) }
+        AlertDialog.Builder(this).setTitle("Accept & Destroy Durbolota").setView(lay)
+            .setPositiveButton("ACCEPT & GET FIX") { _, _ ->
+                val w = etW.text.toString().trim()
+                if (w.isNotEmpty()) {
+                    Toast.makeText(this, "Generating 7-day elimination rule...", Toast.LENGTH_SHORT).show()
+                    Thread {
+                        val fix = AiGatekeeperEngine.generateWeaknessFix(w, store)
+                        store.addWeakness(w, fix)
+                        runOnUiThread { refreshUI() }
+                    }.start()
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showUpdateWeaknessDialog() {
+        val arr = store.getWeaknesses()
+        if (arr.length() == 0) { Toast.makeText(this, "Age ekta durbolota add koro!", Toast.LENGTH_SHORT).show(); return }
+        val labels = Array(arr.length()) { i -> val o = arr.getJSONObject(i); "${o.optString("title")} (${o.optInt("clean_days")}/7d)" }
+        AlertDialog.Builder(this).setTitle("Update Durbolota Streak").setItems(labels) { _, which ->
+            AlertDialog.Builder(this).setTitle(labels[which]).setMessage("Aaj ei durbolota control korte perecho?")
+                .setPositiveButton("+1 CLEAN DAY ✓") { _, _ -> store.updateWeaknessDay(which, true); VibrationHelper.success(this); refreshUI() }
+                .setNegativeButton("SLIPPED (0/7) ✗") { _, _ -> store.updateWeaknessDay(which, false); refreshUI() }
+                .show()
+        }.show()
+    }
+
+    private fun showAddVoiceSectionDialog() {
+        val nextNum = store.getVoiceSections().size + 1
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
+        val etName = EditText(this).apply { hint = "Section #$nextNum Name (e.g. Morning Affirmation)" }
+        val etText = EditText(this).apply { hint = "Write text to speak & save in Section #$nextNum..."; minLines = 3 }
+        lay.addView(etName); lay.addView(etText)
+
+        AlertDialog.Builder(this)
+            .setTitle("+ Add Voice Section #$nextNum")
+            .setView(lay)
+            .setPositiveButton("SAVE SECTION") { _, _ ->
+                val t = etText.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    val sec = store.addVoiceSection(etName.text.toString(), t)
+                    refreshUI()
+                    if (store.getElevenLabsKey().isNotEmpty()) {
+                        generateElevenLabsForSection(sec)
+                    } else {
+                        Toast.makeText(this, "Section #${sec.sectionNumber} Saved! Tap Play, ElevenLabs, or Rec My Voice.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun playVoiceSection(sec: VoiceSection) {
+        stopAudioPlayback()
+        if (sec.audioPath.isNotEmpty() && File(sec.audioPath).exists()) {
+            try {
+                mediaPlayer = MediaPlayer().apply {
+                    setDataSource(sec.audioPath)
+                    prepare()
+                    start()
+                    setOnCompletionListener { stopAudioPlayback() }
+                }
+                Toast.makeText(this, "▶ Playing #${sec.sectionNumber}: ${sec.name}", Toast.LENGTH_SHORT).show()
+                return
+            } catch (_: Exception) {}
+        }
+        if (ttsReady && sec.text.isNotBlank()) {
+            tts?.speak(sec.text, TextToSpeech.QUEUE_FLUSH, null, "voice_sec_${sec.id}")
+            Toast.makeText(this, "🔊 Speaking #${sec.sectionNumber}: ${sec.name}", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Audio engine warming up—tap Play again.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopAudioPlayback() {
+        try { mediaPlayer?.stop(); mediaPlayer?.release() } catch (_: Exception) {}
+        mediaPlayer = null
+        try { tts?.stop() } catch (_: Exception) {}
+    }
+
+    private fun generateElevenLabsForSection(sec: VoiceSection) {
+        if (store.getElevenLabsKey().isEmpty()) {
+            Toast.makeText(this, "Age Settings (⚙)-e giye ElevenLabs API Key save koro!", Toast.LENGTH_LONG).show()
+            showApiAndSettingsDialog()
+            return
+        }
+        Toast.makeText(this, "Generating ElevenLabs MP3 for #${sec.sectionNumber}...", Toast.LENGTH_SHORT).show()
+        Thread {
+            val (path, msg) = ElevenLabsClient.generateAndSaveMp3(
+                this, store.getElevenLabsKey(), store.getElevenLabsVoiceId(), sec.text, sec.id
+            )
+            runOnUiThread {
+                if (path != null) {
+                    store.updateVoiceSectionAudio(sec.id, path, "ELEVENLABS")
+                    VibrationHelper.success(this)
+                    refreshUI()
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun toggleOwnVoiceRecording(sec: VoiceSection) {
+        if (recordingSectionId != null) {
+            stopOwnVoiceRecording(save = true)
+            refreshUI()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 202)
+            Toast.makeText(this, "Allow Mic permission, then tap Rec again!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            stopAudioPlayback()
+            val dir = File(filesDir, "voice_vault").apply { mkdirs() }
+            val outFile = File(dir, "own_${sec.id}.m4a")
+            @Suppress("DEPRECATION")
+            val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else MediaRecorder()
+            rec.setAudioSource(MediaRecorder.AudioSource.MIC)
+            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            rec.setOutputFile(outFile.absolutePath)
+            rec.prepare()
+            rec.start()
+            mediaRecorder = rec
+            recordingSectionId = sec.id
+            recordingFilePath = outFile.absolutePath
+            VibrationHelper.tap(this)
+
+            AlertDialog.Builder(this)
+                .setTitle("🎙 Recording Your Real Voice — #${sec.sectionNumber}")
+                .setMessage("Read aloud:\n\n\"${sec.text}\"")
+                .setCancelable(false)
+                .setPositiveButton("⏹ STOP & SAVE VOICE") { _, _ ->
+                    stopOwnVoiceRecording(save = true)
+                    VibrationHelper.success(this)
+                    refreshUI()
+                }
+                .setNegativeButton("Cancel") { _, _ -> stopOwnVoiceRecording(save = false) }
+                .show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Mic error: ${e.message}", Toast.LENGTH_LONG).show()
+            stopOwnVoiceRecording(save = false)
+        }
+    }
+
+    private fun stopOwnVoiceRecording(save: Boolean) {
+        val secId = recordingSectionId
+        val path = recordingFilePath
+        try { mediaRecorder?.stop(); mediaRecorder?.release() } catch (_: Exception) {}
+        mediaRecorder = null; recordingSectionId = null; recordingFilePath = null
+        if (save && secId != null && path != null && File(path).exists()) {
+            store.updateVoiceSectionAudio(secId, path, "RECORDED")
+            Toast.makeText(this, "✅ Your real voice saved to Section!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showApiAndSettingsDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
+        val tv1 = TextView(this).apply { text = "Gemini API Key (AI Gatekeeper & Durbolota Fix):" }
+        val etGem = EditText(this).apply { setText(store.getGeminiKey()); hint = "AIzaSy..." }
+        val tv2 = TextView(this).apply { text = "\nElevenLabs Free API Key (For Voice Vault MP3):" }
+        val etElKey = EditText(this).apply { setText(store.getElevenLabsKey()); hint = "sk_..." }
+        val tv3 = TextView(this).apply { text = "\nElevenLabs Voice ID (Default: Adam, or paste cloned Voice ID):" }
+        val etElVoice = EditText(this).apply { setText(store.getElevenLabsVoiceId()); hint = "pNInz6obpgDQGcFmaJgB" }
+        val btnPerm = Button(this).apply { text = "🛡 Open 4-Check Shield Permissions Wizard" }
+        btnPerm.setOnClickListener { showPermissionsWizard() }
+
+        lay.addView(tv1); lay.addView(etGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
+
+        AlertDialog.Builder(this)
+            .setTitle("⚙ Transformation OS Settings")
+            .setView(lay)
+            .setPositiveButton("SAVE") { _, _ ->
+                store.setGeminiKey(etGem.text.toString())
+                store.setElevenLabsKey(etElKey.text.toString())
+                store.setElevenLabsVoiceId(etElVoice.text.toString())
+                Toast.makeText(this, "API Keys & Settings Saved!", Toast.LENGTH_SHORT).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showPermissionsWizard() {
+        val acc = isAccessibilityOn()
+        val ov = Settings.canDrawOverlays(this)
+        val bat = isBatteryUnrestricted()
+        val adm = dpm.isAdminActive(adminComponent)
+        val items = arrayOf(
+            "${if (acc) "✅" else "❌"} 1. Accessibility Service (App/Insta/Porn Blocker)",
+            "${if (ov) "✅" else "❌"} 2. Display Over Other Apps (Full-Screen Pop-ups)",
+            "${if (bat) "✅" else "❌"} 3. Battery Unrestricted (Prevents Phone Killing Alerts)",
+            "${if (adm) "✅" else "❌"} 4. Device Admin (Anti-Uninstall Protection)"
+        )
+        AlertDialog.Builder(this).setTitle("4-Check Shield & Pop-Up Setup").setItems(items) { _, w ->
+            when (w) {
+                0 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                1 -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                2 -> try {
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                } catch (_: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                3 -> startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+                    putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
+                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Protects Transformation OS during your 6-Month Challenge.")
+                })
+            }
+        }.show()
+    }
+
+    private fun switchTab(idx: Int) {
+        tabHome.visibility = if (idx == 0) View.VISIBLE else View.GONE
+        tabShield.visibility = if (idx == 1) View.VISIBLE else View.GONE
+        tabRemind.visibility = if (idx == 2) View.VISIBLE else View.GONE
+        tabMind.visibility = if (idx == 3) View.VISIBLE else View.GONE
+        tabVoice.visibility = if (idx == 4) View.VISIBLE else View.GONE
+        navButtons.forEachIndexed { i, b ->
+            b.setBackgroundResource(if (i == idx) R.drawable.bg_nav_active else android.R.color.transparent)
+            b.setTextColor(ContextCompat.getColor(this, if (i == idx) android.R.color.white else android.R.color.darker_gray))
+        }
+    }
+
+    private fun loadApps() {
+        Thread {
+            val pm = packageManager
+            val blocked = store.getBlockedApps()
+            val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .mapNotNull { ri ->
+                    val pkg = ri.activityInfo.packageName
+                    if (pkg == packageName) null else ShieldAppRow(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm), blocked.contains(pkg))
+                }.distinctBy { it.pkg }
+                .sortedWith(compareByDescending<ShieldAppRow> { it.blocked }.thenBy { it.name.lowercase() })
+            runOnUiThread { allApps = list; filterApps(etSearchApps.text?.toString() ?: "") }
+        }.start()
+    }
+
+    private fun filterApps(q: String) {
+        val low = q.trim().lowercase()
+        appAdapter.update(if (low.isEmpty()) allApps else allApps.filter { it.name.lowercase().contains(low) || it.pkg.lowercase().contains(low) })
+    }
+
+    private fun refreshUI() {
+        val day = store.getChallengeDay()
+        val daily = store.getDailyProgressPct()
+        val weekly = store.getWeeklyProgressPct()
+        val sixM = store.getSixMonthProgressPct()
+        val missed = store.getMissedProgressPct()
+
+        tvHeaderDay.text = "DAY $day / 180"
+        ringView.setProgress(daily, sixM, day)
+        tvHeroSubtitle.text = "LOOK • BODY • MONEY • POWER • 5 WAQT NAMAJ • BUSINESS"
+
+        pbDaily.progress = daily; tvDailyPct.text = "$daily%"
+        pbWeekly.progress = weekly; tvWeeklyPct.text = "$weekly%"
+        pbSixMonth.progress = sixM; tvSixMonthPct.text = "$sixM%"
+        pbMissed.progress = missed; tvMissedPct.text = "$missed% (Tap)"
+
+        val wDrunk = store.getWaterGlassesToday()
+        val wTarget = store.getWaterTargetGlasses()
+        val wLiters = String.format(Locale.US, "%.2f / %.1f L", store.getWaterMlToday() / 1000.0, store.getWaterTargetMl() / 1000.0)
+        tvWaterQuick.text = "💧 $wDrunk / $wTarget Glasses ($wLiters)"
+        pbWaterQuick.progress = store.getWaterProgressPct()
+
+        routineAdapter.update(store.getRoutineTasks())
+
+        // Tab 2: Shield
+        val acc = isAccessibilityOn(); val ov = Settings.canDrawOverlays(this)
+        val bat = isBatteryUnrestricted(); val adm = dpm.isAdminActive(adminComponent)
+        val okCnt = listOf(acc, ov, bat, adm).count { it }
+        tvShieldHealth.text = "Shield Power: $okCnt/4  •  Acc:${if (acc) "✓" else "✗"}  Overlay:${if (ov) "✓" else "✗"}  Bat:${if (bat) "✓" else "✗"}  Admin:${if (adm) "✓" else "✗"}"
+        btnFixBlocker.text = if (okCnt == 4) "All 4 Shields Active ✓" else "FIX BLOCKER ($okCnt/4) →"
+
+        val instaLim = store.getInstaDailyLimitMin()
+        tvInstaStats.text = "Instagram Today: ${store.getInstaUsedMin()} / $instaLim min (Hard Max: 60m)"
+        sbInstaLimit.progress = instaLim - TransformStore.INSTA_MIN_LIMIT_MIN
+        tvHardcoreStatus.text = if (store.isHardcoreActive()) {
+            "🔥 HARDCORE LOCK ACTIVE (${((store.getHardcoreUntil() - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)}m left)"
+        } else "Hardcore Mode: Ready (Zero Bypass)"
+        tvPornCount.text = "🔒 Permanent Porn Blocker: ALWAYS ON  •  Blocked Today: ${store.getPornBlocksToday()}"
+
+        // Tab 3: Remind
+        swChallengePopups.isChecked = store.isChallengePopupEnabled()
+        swWaterAlerts.isChecked = store.isWaterAlertsEnabled()
+        tvWaterSchedInfo.text = "Target: ${String.format(Locale.US, "%.1f", store.getWaterTargetMl() / 1000.0)}L ($wTarget glasses) • Full-screen pop-up every ${store.getWaterIntervalMin()} min"
+        val rems = store.getMediaReminders()
+        tvMediaCount.text = "Scheduled Media Reminders (${rems.size})"
+        reminderAdapter.update(rems)
+
+        // Tab 4: Mind
+        val ym = store.formatYesterdayMistakes()
+        boxYesterdayMistakes.visibility = if (ym.isNotEmpty()) View.VISIBLE else View.GONE
+        tvYesterdayMistakes.text = ym
+        tvTodayMistakes.text = store.formatTodayMistakes()
+        tvWeaknesses.text = store.formatWeaknesses()
+
+        // Tab 5: Voice Vault
+        val secs = store.getVoiceSections()
+        val elStatus = if (store.getElevenLabsKey().isNotEmpty()) "ElevenLabs Ready ✓" else "Built-in TTS + Own Voice Mic (Add ElevenLabs Key in ⚙)"
+        tvVoiceVaultSub.text = "Sections: ${secs.size}  •  $elStatus"
+        voiceAdapter.update(secs)
+    }
+
+    private fun isAccessibilityOn(): Boolean {
+        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        return am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.resolveInfo.serviceInfo.packageName == packageName }
+    }
+
+    private fun isBatteryUnrestricted(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun startBackgroundService() {
+        try { ContextCompat.startForegroundService(this, Intent(this, TransformForegroundService::class.java)) } catch (_: Exception) {}
+    }
+
+    private fun requestBasicPermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+        }
+    }
+}

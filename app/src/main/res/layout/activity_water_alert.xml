@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center" android:padding="28dp" android:background="#040C18">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingVertical="6dp" android:background="@drawable/bg_pill_cyan" android:text="💧 HYDRATION WARNING" android:textColor="#38BDF8" android:textSize="12sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="210dp" android:layout_height="210dp" android:layout_marginTop="28dp" android:gravity="center" android:orientation="vertical" android:background="@drawable/bg_water_circle">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="💧" android:textSize="42sp" />
+        <TextView android:id="@+id/tvWaterGlassBig" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="GLASS 1 / 14" android:textColor="#FFFFFF" android:textSize="22sp" android:textStyle="bold" />
+    </LinearLayout>
+    <TextView android:id="@+id/tvWaterSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center" android:textColor="#E0F2FE" android:textSize="16sp" android:textStyle="bold" />
+    <ProgressBar android:id="@+id/pbWaterPopup" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="12dp" android:layout_marginTop="16dp" android:max="100" android:progressDrawable="@drawable/prog_cyan" />
+    <Button android:id="@+id/btnWaterDrank" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="34dp" android:background="@drawable/bg_btn_cyan" android:text="I DRANK 1 GLASS (250ml) ✓" android:textColor="#04101B" android:textSize="15sp" android:textStyle="bold" />
+    <Button android:id="@+id/btnWaterSnooze" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="12dp" android:background="@drawable/bg_btn_surface" android:text="Remind in 15 min" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="13sp" />
+</LinearLayout>
