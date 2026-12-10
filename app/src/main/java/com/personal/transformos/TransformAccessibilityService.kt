@@ -1,11 +1,13 @@
 package com.personal.transformos
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -23,6 +25,7 @@ class TransformAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastKickTs = 0L
     private var overlayView: View? = null
+    @Volatile private var lastForegroundPkg: String = ""
 
     private val browserPackages = setOf(
         "com.android.chrome", "com.brave.browser", "org.mozilla.firefox",
@@ -49,19 +52,29 @@ class TransformAccessibilityService : AccessibilityService() {
         "com.coloros.safecenter", "com.oplus.safecenter"
     )
 
-    // 2-Second Active Watchdog: tracks exact Instagram seconds & auto-kicks mid-scroll!
+    // 2-Second Reliable Watchdog: uses BOTH rootInActiveWindow AND lastForegroundPkg so Instagram time ALWAYS counts!
     private val watchdog = object : Runnable {
         override fun run() {
             try {
                 if (::store.isInitialized) {
-                    val fgPkg = rootInActiveWindow?.packageName?.toString()
-                    if (!fgPkg.isNullOrBlank() && fgPkg != packageName) {
-                        if (store.isInstagramPkg(fgPkg)) {
-                            if (!store.isHardcoreActive() && !store.isInstaLimitReached()) {
-                                store.addInstaUsedSec(2)
-                            }
+                    val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    val screenOn = pm?.isInteractive ?: true
+                    if (screenOn) {
+                        val rootPkg = rootInActiveWindow?.packageName?.toString()
+                        val activePkg = when {
+                            !rootPkg.isNullOrBlank() && rootPkg != "com.android.systemui" && !rootPkg.contains("inputmethod") -> rootPkg
+                            lastForegroundPkg.isNotBlank() -> lastForegroundPkg
+                            else -> ""
                         }
-                        enforcePackage(fgPkg)
+                        if (activePkg.isNotBlank() && activePkg != packageName) {
+                            if (store.isInstagramPkg(activePkg)) {
+                                // Count time whenever Instagram is open after 1:00 PM (and not in emergency unlock)
+                                if (!store.isHardcoreActive() && !store.isInstaLockedBefore1PM() && !store.isInstaLimitReached()) {
+                                    store.addInstaUsedSec(2)
+                                }
+                            }
+                            enforcePackage(activePkg)
+                        }
                     }
                 }
             } catch (_: Exception) {}
@@ -85,11 +98,18 @@ class TransformAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (!::store.isInitialized) store = TransformStore(this)
-        val rootPkg = rootInActiveWindow?.packageName?.toString()
         val evPkg = event.packageName?.toString()
+        val rootPkg = rootInActiveWindow?.packageName?.toString()
+
+        if (!evPkg.isNullOrBlank() && evPkg != "com.android.systemui" && !evPkg.contains("inputmethod")) {
+            lastForegroundPkg = evPkg
+        } else if (!rootPkg.isNullOrBlank() && rootPkg != "com.android.systemui" && !rootPkg.contains("inputmethod")) {
+            lastForegroundPkg = rootPkg
+        }
+
         val pkg = when {
-            !rootPkg.isNullOrBlank() && rootPkg != "com.android.systemui" -> rootPkg
-            !evPkg.isNullOrBlank() -> evPkg
+            !rootPkg.isNullOrBlank() && rootPkg != "com.android.systemui" && !rootPkg.contains("inputmethod") -> rootPkg
+            !evPkg.isNullOrBlank() && evPkg != "com.android.systemui" && !evPkg.contains("inputmethod") -> evPkg
             else -> return
         }
         if (pkg == packageName) return
@@ -108,7 +128,7 @@ class TransformAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. SETTINGS BUG 100% FIXED: Normal Settings stays OPEN! Only tamper/uninstall of THIS app is blocked!
+        // 2. SETTINGS BUG FIXED: Normal Settings stays OPEN! Only tamper/uninstall of THIS app is blocked!
         if (settingsPackages.contains(pkg)) {
             val root = rootInActiveWindow
             if (root != null && isTamperingWithThisApp(root)) {
@@ -122,18 +142,35 @@ class TransformAccessibilityService : AccessibilityService() {
 
         val blockedApps = store.getBlockedApps()
 
-        // 3. INSTAGRAM SMART DAILY LIMIT (45m default, HARD CAP 60m, lowerable anytime!)
+        // 3. INSTAGRAM PERMANENT 1:00 PM LOCK + 45m/60m DAILY CAP + EMERGENCY AI UNLOCK
         if (store.isInstagramPkg(pkg)) {
             if (store.isHardcoreActive()) {
-                triggerShield(pkg, "HARDCORE MODE ACTIVE", "Zero bypass until Hardcore timer finishes!", allowAi = false)
+                triggerShield(pkg, "HARDCORE MODE ACTIVE", "Zero bypass until Hardcore timer finishes!", gateMode = null)
+                return
+            }
+            if (store.isInstaEmergencyUnlocked()) {
+                // Allowed for short 5-min AI-approved emergency
+                return
+            }
+            if (store.isInstaLockedBefore1PM()) {
+                triggerShield(
+                    pkg,
+                    "INSTAGRAM LOCKED UNTIL 1:00 PM",
+                    "Permanent Rule: Dupur 1:00 PM-er age Instagram khulbe na (unchangeable).\nEmergency kaj thakle AI Gatekeeper diye 5-min Emergency Unlock nao.",
+                    gateMode = "EMERGENCY_INSTA"
+                )
                 return
             }
             if (store.isInstaLimitReached()) {
                 val lim = store.getInstaDailyLimitMin()
-                triggerShield(pkg, "INSTAGRAM LIMIT REACHED ($lim/$lim min)", "Aajker Instagram quota shesh! Kaal abar khulbe. 6-Month Challenge > Scrolling.", allowAi = false)
+                triggerShield(
+                    pkg,
+                    "INSTAGRAM LIMIT REACHED ($lim/$lim min)",
+                    "Aajker Instagram quota shesh! Kaal 1:00 PM-er por abar khulbe.\nSotti emergency thakle AI Gatekeeper diye 5-min Emergency Unlock nao.",
+                    gateMode = "EMERGENCY_INSTA"
+                )
                 return
             }
-            // Within daily Instagram limit -> allow smoothly while watchdog counts exact seconds!
             return
         }
 
@@ -141,32 +178,32 @@ class TransformAccessibilityService : AccessibilityService() {
         if (!blockedApps.contains(pkg)) return
 
         if (store.isHardcoreActive()) {
-            triggerShield(pkg, "HARDCORE MODE ACTIVE", "No AI bypass! Stay locked in on your 6-Month Transformation.", allowAi = false)
+            triggerShield(pkg, "HARDCORE MODE ACTIVE", "No AI bypass! Stay locked in on your 6-Month Transformation.", gateMode = null)
             return
         }
 
         if (!store.isAppTempUnlocked(pkg)) {
-            triggerShield(pkg, "MASTER APP SHIELD", "App locked by Transformation OS. Answer AI Gatekeeper to unlock temporarily.", allowAi = true)
+            triggerShield(pkg, "MASTER APP SHIELD", "App locked by Transformation OS. Answer AI Gatekeeper to unlock temporarily.", gateMode = "UNLOCK")
         }
     }
 
-    private fun triggerShield(pkg: String, title: String, subtitle: String, allowAi: Boolean) {
+    private fun triggerShield(pkg: String, title: String, subtitle: String, gateMode: String?) {
         val now = System.currentTimeMillis()
-        if (now - lastKickTs < 1300L) return
+        if (now - lastKickTs < 1200L) return
         lastKickTs = now
 
         VibrationHelper.strongAlert(this)
         performGlobalAction(GLOBAL_ACTION_HOME)
 
         if (Settings.canDrawOverlays(this)) {
-            handler.post { showOverlayShield(pkg, title, subtitle, allowAi) }
+            handler.post { showOverlayShield(pkg, title, subtitle, gateMode) }
         } else {
             Toast.makeText(this, "$title — Enable 'Display over other apps' in Shield tab!", Toast.LENGTH_SHORT).show()
-            if (allowAi) launchUnlockGate(pkg)
+            if (gateMode != null) launchUnlockGate(pkg, gateMode)
         }
     }
 
-    private fun showOverlayShield(pkg: String, title: String, subtitle: String, allowAi: Boolean) {
+    private fun showOverlayShield(pkg: String, title: String, subtitle: String, gateMode: String?) {
         removeOverlay()
         try {
             val wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -186,7 +223,7 @@ class TransformAccessibilityService : AccessibilityService() {
             val tvTitle = TextView(this).apply {
                 text = "🛡 $title"
                 setTextColor(Color.parseColor("#00E5FF"))
-                textSize = 21f
+                textSize = 20f
                 gravity = Gravity.CENTER
                 setPadding(0, 0, 0, 18)
             }
@@ -195,19 +232,19 @@ class TransformAccessibilityService : AccessibilityService() {
                 setTextColor(Color.parseColor("#CBD5E1"))
                 textSize = 14f
                 gravity = Gravity.CENTER
-                setPadding(0, 0, 0, 40)
+                setPadding(0, 0, 0, 38)
             }
             root.addView(tvTop); root.addView(tvTitle); root.addView(tvSub)
 
-            if (allowAi) {
+            if (gateMode != null) {
                 val btnAi = Button(this).apply {
-                    text = "ASK AI GATEKEEPER TO UNLOCK"
+                    text = if (gateMode == "EMERGENCY_INSTA") "🚨 EMERGENCY UNLOCK (AI GATEKEEPER)" else "ASK AI GATEKEEPER TO UNLOCK"
                     setBackgroundColor(Color.parseColor("#F59E0B"))
                     setTextColor(Color.parseColor("#05070E"))
                     textSize = 14f
                     setOnClickListener {
                         removeOverlay()
-                        launchUnlockGate(pkg)
+                        launchUnlockGate(pkg, gateMode)
                     }
                 }
                 root.addView(btnAi, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -234,7 +271,7 @@ class TransformAccessibilityService : AccessibilityService() {
             wm.addView(root, params)
             overlayView = root
         } catch (_: Exception) {
-            if (allowAi) launchUnlockGate(pkg)
+            if (gateMode != null) launchUnlockGate(pkg, gateMode)
         }
     }
 
@@ -244,11 +281,11 @@ class TransformAccessibilityService : AccessibilityService() {
         try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
     }
 
-    private fun launchUnlockGate(pkg: String) {
+    private fun launchUnlockGate(pkg: String, gateMode: String) {
         try {
             startActivity(Intent(this, UnlockGateActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra("mode", "UNLOCK")
+                putExtra("mode", gateMode)
                 putExtra("target_pkg", pkg)
             })
         } catch (_: Exception) {}

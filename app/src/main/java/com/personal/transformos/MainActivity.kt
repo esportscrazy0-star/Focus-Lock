@@ -94,6 +94,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var swChallengePopups: SwitchCompat
     private lateinit var swWaterAlerts: SwitchCompat
     private lateinit var tvWaterSchedInfo: TextView
+    private lateinit var tvTargetGlassCount: TextView
+    private lateinit var tvMindAiFeedback: TextView
     private lateinit var tvMediaCount: TextView
     private lateinit var rvReminders: RecyclerView
     private lateinit var reminderAdapter: MediaReminderAdapter
@@ -207,6 +209,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         swChallengePopups = findViewById(R.id.swChallengePopups)
         swWaterAlerts = findViewById(R.id.swWaterAlerts)
         tvWaterSchedInfo = findViewById(R.id.tvWaterSchedInfo)
+        tvTargetGlassCount = findViewById(R.id.tvTargetGlassCount)
+        tvMindAiFeedback = findViewById(R.id.tvMindAiFeedback)
         tvMediaCount = findViewById(R.id.tvMediaCount)
         rvReminders = findViewById(R.id.rvReminders)
 
@@ -237,6 +241,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         findViewById<Button>(R.id.btnAddRoutine).setOnClickListener { showAddRoutineDialog() }
+        findViewById<Button>(R.id.btnSubGlassHome).setOnClickListener {
+            store.addWaterGlass(-1)
+            VibrationHelper.tap(this)
+            refreshUI()
+        }
         findViewById<Button>(R.id.btnDrinkGlassHome).setOnClickListener {
             store.addWaterGlass(1)
             VibrationHelper.success(this)
@@ -322,6 +331,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         swWaterAlerts.setOnCheckedChangeListener { _, checked -> store.setWaterAlertsEnabled(checked) }
+        findViewById<Button>(R.id.btnTargetGlassMinus).setOnClickListener { store.adjustWaterTargetGlasses(-1); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnTargetGlassPlus).setOnClickListener { store.adjustWaterTargetGlasses(1); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnGlass250).setOnClickListener { store.setWaterGlassMl(250); refreshUI() }
+        findViewById<Button>(R.id.btnGlass300).setOnClickListener { store.setWaterGlassMl(300); refreshUI() }
+        findViewById<Button>(R.id.btnGlass350).setOnClickListener { store.setWaterGlassMl(350); refreshUI() }
+        findViewById<Button>(R.id.btnGlass500).setOnClickListener { store.setWaterGlassMl(500); refreshUI() }
         findViewById<Button>(R.id.btnWater3L).setOnClickListener { store.setWaterTargetMl(3000); refreshUI() }
         findViewById<Button>(R.id.btnWater35L).setOnClickListener { store.setWaterTargetMl(3500); refreshUI() }
         findViewById<Button>(R.id.btnWater4L).setOnClickListener { store.setWaterTargetMl(4000); refreshUI() }
@@ -355,6 +370,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Toast.makeText(this, "Today's Work Log Saved!", Toast.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.btnAddMistake).setOnClickListener { showAddMistakeDialog() }
+        findViewById<Button>(R.id.btnAiAnalyzeMind).setOnClickListener {
+            store.setTodayWorkLog(etWorkLog.text.toString().trim())
+            tvMindAiFeedback.visibility = View.VISIBLE
+            tvMindAiFeedback.text = "🤖 Gemini AI analyzing your day..."
+            Thread {
+                val fb = AiGatekeeperEngine.analyzeMindJournal(store.getTodayWorkLog(), store.formatTodayMistakes(), store)
+                runOnUiThread { tvMindAiFeedback.text = "🤖 $fb" }
+            }.start()
+        }
         findViewById<Button>(R.id.btnAddWeakness).setOnClickListener { showAddWeaknessDialog() }
         findViewById<Button>(R.id.btnUpdateWeakness).setOnClickListener { showUpdateWeaknessDialog() }
 
@@ -656,10 +680,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val etElKey = EditText(this).apply { setText(store.getElevenLabsKey()); hint = "sk_..." }
         val tv3 = TextView(this).apply { text = "\nElevenLabs Voice ID (Default: Adam, or paste cloned Voice ID):" }
         val etElVoice = EditText(this).apply { setText(store.getElevenLabsVoiceId()); hint = "pNInz6obpgDQGcFmaJgB" }
+        val btnTestGem = Button(this).apply { text = "⚡ Test Gemini API Key" }
+        btnTestGem.setOnClickListener {
+            val k = etGem.text.toString().trim()
+            store.setGeminiKey(k)
+            Toast.makeText(this, "Testing Gemini API...", Toast.LENGTH_SHORT).show()
+            Thread {
+                val (_, msg) = AiGatekeeperEngine.testGeminiApi(k)
+                runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+            }.start()
+        }
         val btnPerm = Button(this).apply { text = "🛡 Open 4-Check Shield Permissions Wizard" }
         btnPerm.setOnClickListener { showPermissionsWizard() }
 
-        lay.addView(tv1); lay.addView(etGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
+        lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
 
         AlertDialog.Builder(this)
             .setTitle("⚙ Transformation OS Settings")
@@ -750,7 +784,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val wDrunk = store.getWaterGlassesToday()
         val wTarget = store.getWaterTargetGlasses()
         val wLiters = String.format(Locale.US, "%.2f / %.1f L", store.getWaterMlToday() / 1000.0, store.getWaterTargetMl() / 1000.0)
-        tvWaterQuick.text = "💧 $wDrunk / $wTarget Glasses ($wLiters)"
+        tvWaterQuick.text = "💧 $wDrunk / $wTarget Glasses (${store.getWaterGlassMl()}ml • $wLiters)"
+        tvTargetGlassCount.text = "$wTarget gl"
         pbWaterQuick.progress = store.getWaterProgressPct()
 
         routineAdapter.update(store.getRoutineTasks())
@@ -763,7 +798,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         btnFixBlocker.text = if (okCnt == 4) "All 4 Shields Active ✓" else "FIX BLOCKER ($okCnt/4) →"
 
         val instaLim = store.getInstaDailyLimitMin()
-        tvInstaStats.text = "Instagram Today: ${store.getInstaUsedMin()} / $instaLim min (Hard Max: 60m)"
+        val lockTag = if (store.isInstaLockedBefore1PM()) "🔒 LOCKED <1PM" else "OPEN"
+        tvInstaStats.text = "Instagram [$lockTag]: ${store.getInstaUsedMin()} / $instaLim min (Hard Max: 60m)"
         sbInstaLimit.progress = instaLim - TransformStore.INSTA_MIN_LIMIT_MIN
         tvHardcoreStatus.text = if (store.isHardcoreActive()) {
             "🔥 HARDCORE LOCK ACTIVE (${((store.getHardcoreUntil() - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)}m left)"
@@ -773,7 +809,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         // Tab 3: Remind
         swChallengePopups.isChecked = store.isChallengePopupEnabled()
         swWaterAlerts.isChecked = store.isWaterAlertsEnabled()
-        tvWaterSchedInfo.text = "Target: ${String.format(Locale.US, "%.1f", store.getWaterTargetMl() / 1000.0)}L ($wTarget glasses) • Full-screen pop-up every ${store.getWaterIntervalMin()} min"
+        tvWaterSchedInfo.text = "Target: ${String.format(Locale.US, "%.2f", store.getWaterTargetMl() / 1000.0)}L ($wTarget × ${store.getWaterGlassMl()}ml) • Pop-up every ${store.getWaterIntervalMin()} min"
         val rems = store.getMediaReminders()
         tvMediaCount.text = "Scheduled Media Reminders (${rems.size})"
         reminderAdapter.update(rems)

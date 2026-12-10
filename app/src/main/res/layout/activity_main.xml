@@ -68,7 +68,8 @@
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="15dp" android:background="@drawable/bg_card_cyan">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                         <TextView android:id="@+id/tvWaterQuick" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="💧 0 / 14 Glasses (0.00 / 3.5 L)" android:textColor="#E0F2FE" android:textSize="14sp" android:textStyle="bold" />
-                        <Button android:id="@+id/btnDrinkGlassHome" android:layout_width="wrap_content" android:layout_height="34dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_cyan" android:text="+1 Glass" android:textAllCaps="false" android:textColor="#04101B" android:textSize="12sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnSubGlassHome" android:layout_width="36dp" android:layout_height="34dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="-1" android:textColor="#FDA4AF" android:textSize="12sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnDrinkGlassHome" android:layout_width="wrap_content" android:layout_height="34dp" android:paddingHorizontal="12dp" android:background="@drawable/bg_btn_cyan" android:text="+1 Glass" android:textAllCaps="false" android:textColor="#04101B" android:textSize="12sp" android:textStyle="bold" />
                     </LinearLayout>
                     <ProgressBar android:id="@+id/pbWaterQuick" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="10dp" android:max="100" android:progressDrawable="@drawable/prog_cyan" />
                 </LinearLayout>
@@ -96,6 +97,7 @@
             <!-- Instagram 45m Default / 60m Hard Cap Card -->
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="13dp" android:layout_marginTop="10dp" android:background="@drawable/bg_card_gold">
                 <TextView android:id="@+id/tvInstaStats" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FEF3C7" android:textSize="13sp" android:textStyle="bold" />
+                <TextView android:id="@+id/tvInstaRule1PM" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="🔒 Permanent Rule: Locked before 1:00 PM (Unchangeable) • Emergency AI Unlock available" android:textColor="#FBBF24" android:textSize="10sp" />
                 <SeekBar android:id="@+id/sbInstaLimit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:progressTint="#F59E0B" android:thumbTint="#FBBF24" />
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
                     <Button android:id="@+id/btnInsta20" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="20m Busy" android:textAllCaps="false" android:textColor="#F8FAFC" android:textSize="11sp" />
@@ -143,10 +145,22 @@
                         <androidx.appcompat.widget.SwitchCompat android:id="@+id/swWaterAlerts" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                     </LinearLayout>
                     <TextView android:id="@+id/tvWaterSchedInfo" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="#E0F2FE" android:textSize="12sp" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
-                        <Button android:id="@+id/btnWater3L" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="3.0 L" android:textColor="#FFFFFF" android:textSize="12sp" />
-                        <Button android:id="@+id/btnWater35L" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="3.5 L" android:textColor="#00E5FF" android:textSize="12sp" />
-                        <Button android:id="@+id/btnWater4L" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="4.0 L" android:textColor="#FFFFFF" android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="10dp">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Target Glasses:" android:textColor="#CBD5E1" android:textSize="12sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnTargetGlassMinus" android:layout_width="42dp" android:layout_height="34dp" android:background="@drawable/bg_btn_surface" android:text="−" android:textColor="#FDA4AF" android:textSize="16sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvTargetGlassCount" android:layout_width="70dp" android:layout_height="wrap_content" android:gravity="center" android:text="12" android:textColor="#00E5FF" android:textSize="15sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnTargetGlassPlus" android:layout_width="42dp" android:layout_height="34dp" android:background="@drawable/bg_btn_surface" android:text="+" android:textColor="#34D399" android:textSize="16sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                        <Button android:id="@+id/btnGlass250" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="250ml" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="11sp" />
+                        <Button android:id="@+id/btnGlass300" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="300ml" android:textAllCaps="false" android:textColor="#00E5FF" android:textSize="11sp" />
+                        <Button android:id="@+id/btnGlass350" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="350ml" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="11sp" />
+                        <Button android:id="@+id/btnGlass500" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="500ml" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="11sp" />
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                        <Button android:id="@+id/btnWater3L" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="3.0 L" android:textColor="#FFFFFF" android:textSize="11sp" />
+                        <Button android:id="@+id/btnWater35L" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="3.5 L" android:textColor="#00E5FF" android:textSize="11sp" />
+                        <Button android:id="@+id/btnWater4L" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="4.0 L" android:textColor="#FFFFFF" android:textSize="11sp" />
                     </LinearLayout>
                     <Button android:id="@+id/btnTestWaterPopup" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_cyan" android:text="Test Full-Screen Water Pop-Up" android:textAllCaps="false" android:textColor="#04101B" android:textSize="12sp" android:textStyle="bold" />
                 </LinearLayout>
@@ -180,6 +194,8 @@
                         <Button android:id="@+id/btnAddMistake" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:background="@drawable/bg_btn_rose" android:text="+ Log Mistake" android:textAllCaps="false" android:textColor="#FFFFFF" android:textStyle="bold" />
                     </LinearLayout>
                     <TextView android:id="@+id/tvTodayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="#FDA4AF" android:textSize="12sp" />
+                    <Button android:id="@+id/btnAiAnalyzeMind" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_gold" android:text="⚡ Gemini AI: Analyze Today's Work &amp; Mistakes" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvMindAiFeedback" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#38BDF8" android:textSize="12sp" android:visibility="gone" />
                 </LinearLayout>
 
                 <!-- Durbolota (Weakness) Eliminator -->

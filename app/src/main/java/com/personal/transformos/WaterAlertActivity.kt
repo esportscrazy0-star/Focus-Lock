@@ -8,6 +8,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import java.util.Locale
 
 class WaterAlertActivity : AppCompatActivity() {
 
@@ -26,25 +27,28 @@ class WaterAlertActivity : AppCompatActivity() {
 
         val drunk = store.getWaterGlassesToday()
         val total = store.getWaterTargetGlasses()
-        val targetL = String.format("%.1f", store.getWaterTargetMl() / 1000.0)
-        val drunkL = String.format("%.2f", store.getWaterMlToday() / 1000.0)
+        val glassMl = store.getWaterGlassMl()
+        val targetL = String.format(Locale.US, "%.2f", store.getWaterTargetMl() / 1000.0)
+        val drunkL = String.format(Locale.US, "%.2f", store.getWaterMlToday() / 1000.0)
 
         findViewById<TextView>(R.id.tvWaterGlassBig).text = "GLASS ${drunk + 1} / $total"
-        findViewById<TextView>(R.id.tvWaterSub).text = "Today: ${drunkL}L / ${targetL}L  •  Drink 1 Glass (250ml) Now!"
+        findViewById<TextView>(R.id.tvWaterSub).text = "Today: ${drunkL}L / ${targetL}L  •  Drink 1 Glass (${glassMl}ml) Now!"
         findViewById<ProgressBar>(R.id.pbWaterPopup).progress = store.getWaterProgressPct()
+
+        val btnDrank = findViewById<Button>(R.id.btnWaterDrank)
+        btnDrank.text = "I DRANK 1 GLASS (${glassMl}ml) ✓"
 
         handler.post(vibPulse)
 
-        findViewById<Button>(R.id.btnWaterDrank).setOnClickListener {
+        btnDrank.setOnClickListener {
             handler.removeCallbacks(vibPulse)
             store.addWaterGlass(1)
             VibrationHelper.success(this)
-            Toast.makeText(this, "💧 +250ml Logged! (${store.getWaterGlassesToday()}/$total glasses)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "💧 +${glassMl}ml Logged! (${store.getWaterGlassesToday()}/$total glasses)", Toast.LENGTH_SHORT).show()
             finish()
         }
         findViewById<Button>(R.id.btnWaterSnooze).setOnClickListener {
             handler.removeCallbacks(vibPulse)
-            // Snooze 15 minutes
             store.setLastWaterAlertTs(System.currentTimeMillis() - (store.getWaterIntervalMin() - 15).coerceAtLeast(0) * 60_000L)
             finish()
         }

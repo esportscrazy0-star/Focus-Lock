@@ -284,24 +284,50 @@ class TransformStore(context: Context) {
         return if (all.isEmpty()) "Zero missed tasks! Pure 100% execution!" else all.joinToString("\n")
     }
 
-    // ── Water Tracker (3L / 3.5L / 4L + Glass-Wise Full-Screen Pop-Up) ──────
-    fun getWaterTargetMl(): Int = prefs.getInt("water_target_ml", 3500)
-    fun setWaterTargetMl(ml: Int) = prefs.edit().putInt("water_target_ml", ml.coerceIn(2000, 6000)).apply()
-    fun getWaterTargetGlasses(): Int = (getWaterTargetMl() + GLASS_ML - 1) / GLASS_ML
+    // ── Water Tracker (Custom Glass ml + +/- Target Glasses + Full-Screen Pop-Up) ─
+    fun getWaterGlassMl(): Int = prefs.getInt("water_glass_ml", 300).coerceIn(150, 750)
+    fun setWaterGlassMl(ml: Int) {
+        val clean = ml.coerceIn(150, 750)
+        val targetMl = getWaterTargetMl()
+        val newGlasses = ((targetMl + clean - 1) / clean).coerceIn(4, 30)
+        prefs.edit().putInt("water_glass_ml", clean).putInt("water_target_glasses", newGlasses).apply()
+    }
+    fun getWaterTargetGlasses(): Int {
+        val saved = prefs.getInt("water_target_glasses", -1)
+        if (saved in 4..30) return saved
+        val glassMl = getWaterGlassMl()
+        return ((prefs.getInt("water_target_ml", 3600) + glassMl - 1) / glassMl).coerceIn(4, 30)
+    }
+    fun setWaterTargetGlasses(glasses: Int) {
+        val g = glasses.coerceIn(4, 30)
+        prefs.edit().putInt("water_target_glasses", g).putInt("water_target_ml", g * getWaterGlassMl()).apply()
+    }
+    fun adjustWaterTargetGlasses(delta: Int) {
+        setWaterTargetGlasses(getWaterTargetGlasses() + delta)
+    }
+    fun getWaterTargetMl(): Int = getWaterTargetGlasses() * getWaterGlassMl()
+    fun setWaterTargetMl(ml: Int) {
+        val cleanMl = ml.coerceIn(1500, 7000)
+        val glassMl = getWaterGlassMl()
+        val glasses = ((cleanMl + glassMl - 1) / glassMl).coerceIn(4, 30)
+        prefs.edit().putInt("water_target_ml", cleanMl).putInt("water_target_glasses", glasses).apply()
+    }
     fun getWaterGlassesToday(): Int { ensureInitializedAndRollover(); return prefs.getInt("water_glasses_today", 0) }
     fun addWaterGlass(delta: Int = 1) {
         ensureInitializedAndRollover()
         val next = (getWaterGlassesToday() + delta).coerceAtLeast(0)
         prefs.edit().putInt("water_glasses_today", next).putLong("last_water_alert_ts", System.currentTimeMillis()).apply()
     }
-    fun getWaterMlToday(): Int = getWaterGlassesToday() * GLASS_ML
-    fun getWaterProgressPct(): Int = ((getWaterMlToday() * 100) / getWaterTargetMl()).coerceIn(0, 100)
+    fun getWaterMlToday(): Int = getWaterGlassesToday() * getWaterGlassMl()
+    fun getWaterProgressPct(): Int {
+        val tgt = getWaterTargetMl().coerceAtLeast(1)
+        return ((getWaterMlToday() * 100) / tgt).coerceIn(0, 100)
+    }
     fun isWaterAlertsEnabled(): Boolean = prefs.getBoolean("water_alerts_enabled", true)
     fun setWaterAlertsEnabled(v: Boolean) = prefs.edit().putBoolean("water_alerts_enabled", v).apply()
     fun getWaterIntervalMin(): Int {
-        // Spread glasses smoothly across 15 waking hours (7:00 AM -> 10:00 PM)
-        val glasses = getWaterTargetGlasses().coerceAtLeast(8)
-        return (900 / glasses).coerceIn(35, 110)
+        val glasses = getWaterTargetGlasses().coerceAtLeast(6)
+        return (900 / glasses).coerceIn(30, 120)
     }
     fun getLastWaterAlertTs(): Long = prefs.getLong("last_water_alert_ts", 0L)
     fun setLastWaterAlertTs(ts: Long) = prefs.edit().putLong("last_water_alert_ts", ts).apply()
@@ -320,6 +346,11 @@ class TransformStore(context: Context) {
         prefs.edit().putInt("insta_used_sec", getInstaUsedSec() + sec).apply()
     }
     fun isInstaLimitReached(): Boolean = getInstaUsedSec() >= getInstaDailyLimitMin() * 60
+    // PERMANENT UNCHANGEABLE RULE: Instagram is ALWAYS locked before 1:00 PM (13:00)!
+    fun isInstaLockedBefore1PM(): Boolean = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 13
+    fun getInstaEmergencyUnlockUntil(): Long = prefs.getLong("insta_emergency_until", 0L)
+    fun setInstaEmergencyUnlockUntil(ts: Long) = prefs.edit().putLong("insta_emergency_until", ts).apply()
+    fun isInstaEmergencyUnlocked(): Boolean = System.currentTimeMillis() < getInstaEmergencyUnlockUntil()
 
     // ── Master App Blocker + Hardcore Mode + Permanent Porn Block ───────────
     fun getBlockedApps(): Set<String> = prefs.getStringSet("blocked_apps", null)?.toSet() ?: DEFAULT_SOCIAL_BLOCKED
