@@ -325,9 +325,43 @@ class TransformStore(context: Context) {
     }
     fun isWaterAlertsEnabled(): Boolean = prefs.getBoolean("water_alerts_enabled", true)
     fun setWaterAlertsEnabled(v: Boolean) = prefs.edit().putBoolean("water_alerts_enabled", v).apply()
+    // Smart Water Active Hours (Default 7:00 AM to 9:00 PM — ZERO Night Disturbance!)
+    fun getWaterStartHour(): Int = prefs.getInt("water_start_hour", 7).coerceIn(5, 14)
+    fun setWaterStartHour(h: Int) = prefs.edit().putInt("water_start_hour", h.coerceIn(5, 14)).apply()
+    fun getWaterEndHour(): Int = prefs.getInt("water_end_hour", 21).coerceIn(16, 23)
+    fun setWaterEndHour(h: Int) = prefs.edit().putInt("water_end_hour", h.coerceIn(16, 23)).apply()
+    fun isWithinWaterActiveHours(): Boolean {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return h in getWaterStartHour() until getWaterEndHour()
+    }
+    // Custom interval: 0 = Auto-spread across active hours, else 60 / 90 / 120 min
+    fun getWaterCustomIntervalMin(): Int = prefs.getInt("water_custom_interval_min", 0)
+    fun setWaterCustomIntervalMin(min: Int) = prefs.edit().putInt("water_custom_interval_min", min.coerceIn(0, 180)).apply()
     fun getWaterIntervalMin(): Int {
+        val custom = getWaterCustomIntervalMin()
+        if (custom >= 30) return custom
+        val activeMins = ((getWaterEndHour() - getWaterStartHour()).coerceAtLeast(6)) * 60
         val glasses = getWaterTargetGlasses().coerceAtLeast(6)
-        return (900 / glasses).coerceIn(30, 120)
+        return (activeMins / glasses).coerceIn(35, 120)
+    }
+
+    // 180-Day Streak Heatmap Array (-1 = future, 0..100 = day score)
+    fun getHeatmapScores(): Pair<IntArray, Int> {
+        ensureInitializedAndRollover()
+        val arr = IntArray(CHALLENGE_DAYS) { -1 }
+        val startStr = prefs.getString("challenge_start_date", todayKey()) ?: todayKey()
+        val obj = try { JSONObject(prefs.getString("score_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance()
+        try { cal.time = sdf.parse(startStr) ?: Date() } catch (_: Exception) {}
+        val todayIdx = (getChallengeDay() - 1).coerceIn(0, CHALLENGE_DAYS - 1)
+        val todayK = todayKey()
+        for (i in 0..todayIdx) {
+            val k = sdf.format(cal.time)
+            arr[i] = if (k == todayK) getDailyProgressPct() else obj.optInt(k, 0)
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return arr to todayIdx
     }
     fun getLastWaterAlertTs(): Long = prefs.getLong("last_water_alert_ts", 0L)
     fun setLastWaterAlertTs(ts: Long) = prefs.edit().putLong("last_water_alert_ts", ts).apply()
@@ -573,6 +607,12 @@ class TransformStore(context: Context) {
     fun deleteVoiceSection(id: String) {
         saveVoiceSections(getVoiceSections().filterNot { it.id == id })
     }
+
+    // ── All-Time HUD: Floating Top Pill & Live Status Bar Icon ───────────────
+    fun isFloatingPillEnabled(): Boolean = prefs.getBoolean("floating_pill_enabled", true)
+    fun setFloatingPillEnabled(v: Boolean) = prefs.edit().putBoolean("floating_pill_enabled", v).apply()
+    fun getStatusBarIconMode(): String = prefs.getString("status_bar_icon_mode", "DAY") ?: "DAY" // "DAY" or "PCT"
+    fun setStatusBarIconMode(m: String) = prefs.edit().putString("status_bar_icon_mode", m).apply()
 
     // ── Triggers & API Keys (Gemini + ElevenLabs) ───────────────────────────
     fun hasTriggerFired(tag: String): Boolean { ensureInitializedAndRollover(); return (prefs.getStringSet("fired_triggers", emptySet()) ?: emptySet()).contains(tag) }

@@ -7,11 +7,24 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.IconCompat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -21,19 +34,21 @@ class TransformForegroundService : Service() {
 
     private lateinit var store: TransformStore
     private val handler = Handler(Looper.getMainLooper())
+    private var pillView: TextView? = null
 
     companion object {
         const val CHANNEL_ID = "transform_os_6m_channel"
         const val ALERT_CHANNEL_ID = "transform_os_alerts_high"
         const val NOTIF_ID = 8001
+        const val ACTION_ADD_WATER = "com.personal.transformos.ACTION_ADD_WATER"
+        const val ACTION_REFRESH_HUD = "com.personal.transformos.ACTION_REFRESH_HUD"
     }
 
     private val ticker = object : Runnable {
         override fun run() {
             try {
                 checkAllSchedules()
-                val mgr = getSystemService(NotificationManager::class.java)
-                mgr.notify(NOTIF_ID, buildNotification())
+                refreshAllTimeHud()
             } catch (_: Exception) {}
             handler.postDelayed(this, 20_000L)
         }
@@ -59,20 +74,132 @@ class TransformForegroundService : Service() {
         handler.post(ticker)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
-    override fun onDestroy() { handler.removeCallbacks(ticker); super.onDestroy() }
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!::store.isInitialized) store = TransformStore(this)
+        when (intent?.action) {
+            ACTION_ADD_WATER -> {
+                store.addWaterGlass(1)
+                VibrationHelper.tap(this)
+                Toast.makeText(this, "💧 +1 Glass (${store.getWaterGlassesToday()}/${store.getWaterTargetGlasses()})", Toast.LENGTH_SHORT).show()
+                refreshAllTimeHud()
+            }
+            ACTION_REFRESH_HUD -> {
+                refreshAllTimeHud()
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        removeFloatingPill()
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun refreshAllTimeHud() {
+        try {
+            val mgr = getSystemService(NotificationManager::class.java)
+            mgr.notify(NOTIF_ID, buildNotification())
+        } catch (_: Exception) {}
+        TransformWidgetProvider.updateAll(this)
+        updateFloatingPill()
+    }
+
+    // ── PLAN 2: Dynamic Status Bar Number Icon (e.g. "D1" or "60%") ──────────
+    private fun createStatusBarNumberIcon(label: String): IconCompat {
+        val size = 64
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = if (label.length <= 2) 44f else if (label.length == 3) 34f else 28f
+        }
+        val fm = paint.fontMetrics
+        val y = (size / 2f) - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(label, size / 2f, y, paint)
+        return IconCompat.createWithBitmap(bmp)
+    }
 
     private fun buildNotification(): Notification {
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val addWaterIntent = Intent(this, TransformForegroundService::class.java).apply { action = ACTION_ADD_WATER }
+        val addWaterPi = PendingIntent.getService(this, 102, addWaterIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val day = store.getChallengeDay()
+        val pct = store.getDailyProgressPct()
         val instaState = if (store.isInstaLockedBefore1PM()) "Locked <1PM" else "${store.getInstaUsedMin()}/${store.getInstaDailyLimitMin()}m"
+        val iconLabel = if (store.getStatusBarIconMode() == "PCT") "$pct%" else "D$day"
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("6-Month Transformation • Day ${store.getChallengeDay()}/180")
-            .setContentText("Daily ${store.getDailyProgressPct()}% • Water ${store.getWaterGlassesToday()}/${store.getWaterTargetGlasses()} • Insta $instaState")
+            .setSmallIcon(createStatusBarNumberIcon(iconLabel))
+            .setContentTitle("6-Month Transformation • Day $day/180")
+            .setContentText("Today $pct% • Water ${store.getWaterGlassesToday()}/${store.getWaterTargetGlasses()} • Insta $instaState")
             .setContentIntent(pi)
+            .addAction(android.R.drawable.ic_input_add, "+1 Glass 💧", addWaterPi)
             .setOngoing(true)
             .build()
+    }
+
+    // ── PLAN 1: Touch-Through Floating Top "Dynamic Pill" ────────────────────
+    private fun updateFloatingPill() {
+        if (!store.isFloatingPillEnabled() || !Settings.canDrawOverlays(this)) {
+            removeFloatingPill()
+            return
+        }
+        val day = store.getChallengeDay()
+        val pct = store.getDailyProgressPct()
+        val wDone = store.getWaterGlassesToday()
+        val wTot = store.getWaterTargetGlasses()
+        val pillText = "⚡ D$day • $pct% • 💧$wDone/$wTot"
+
+        handler.post {
+            try {
+                if (pillView == null) {
+                    val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+                    val bg = GradientDrawable().apply {
+                        setColor(Color.parseColor("#CC070B14"))
+                        cornerRadius = 40f
+                        setStroke(2, Color.parseColor("#99F59E0B"))
+                    }
+                    val tv = TextView(this).apply {
+                        text = pillText
+                        setTextColor(Color.parseColor("#F8FAFC"))
+                        textSize = 11f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                        background = bg
+                        setPadding(24, 6, 24, 6)
+                    }
+                    val params = WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT
+                    ).apply {
+                        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                        y = 84
+                    }
+                    wm.addView(tv, params)
+                    pillView = tv
+                } else {
+                    pillView?.text = pillText
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun removeFloatingPill() {
+        val v = pillView ?: return
+        pillView = null
+        handler.post {
+            try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
+        }
     }
 
     private fun fireReliablePopup(intent: Intent, notifId: Int, title: String, body: String) {
@@ -99,8 +226,6 @@ class TransformForegroundService : Service() {
 
     private fun checkAllSchedules() {
         val nowHM = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-        val cal = Calendar.getInstance()
-        val hour = cal.get(Calendar.HOUR_OF_DAY)
 
         // 1. MANDATORY 6-MONTH CHALLENGE POP-UP AT 10:00 AM & 6:00 PM EVERY DAY!
         if (store.isChallengePopupEnabled()) {
@@ -139,8 +264,8 @@ class TransformForegroundService : Service() {
             }
         }
 
-        // 3. WATER TRACKING FULL-SCREEN POP-UP + VIBRATION (7:00 AM to 10:30 PM, glass-wise interval)
-        if (store.isWaterAlertsEnabled() && hour in 7..22 && store.getWaterGlassesToday() < store.getWaterTargetGlasses()) {
+        // 3. WATER TRACKING FULL-SCREEN POP-UP + VIBRATION (Active Hours Only — Quiet Night!)
+        if (store.isWaterAlertsEnabled() && store.isWithinWaterActiveHours() && store.getWaterGlassesToday() < store.getWaterTargetGlasses()) {
             val intervalMs = store.getWaterIntervalMin() * 60_000L
             val lastTs = store.getLastWaterAlertTs()
             val nowMs = System.currentTimeMillis()

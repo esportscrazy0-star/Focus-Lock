@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0-6MonthOS"
+        versionCode = 4
+        versionName = "3.1-AllTimeHUD"
     }
 
     buildTypes {

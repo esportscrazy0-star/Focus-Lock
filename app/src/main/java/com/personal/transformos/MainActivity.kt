@@ -64,6 +64,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     // TAB 1: HOME
     private lateinit var ringView: TransformationRingView
+    private lateinit var heatmapView: HeatmapView
+    private lateinit var btnWaterStartHr: Button
+    private lateinit var btnWaterEndHr: Button
     private lateinit var tvHeroSubtitle: TextView
     private lateinit var pbDaily: ProgressBar
     private lateinit var tvDailyPct: TextView
@@ -127,6 +130,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         loadApps(); refreshUI()
     }
 
+    private val exportBackupLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = BackupManager.exportBackupJson(this)
+                contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                VibrationHelper.success(this)
+                Toast.makeText(this, "✅ 6-Month Backup Saved Successfully!", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "❌ Export Error: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private val importBackupLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+                val (ok, msg) = BackupManager.importBackupJson(this, json)
+                if (ok) {
+                    VibrationHelper.success(this)
+                    etWorkLog.setText(store.getTodayWorkLog())
+                    loadApps()
+                    refreshUI()
+                }
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(this, "❌ Restore Error: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -184,6 +218,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         )
 
         ringView = findViewById(R.id.ringView)
+        heatmapView = findViewById(R.id.heatmapView)
+        btnWaterStartHr = findViewById(R.id.btnWaterStartHr)
+        btnWaterEndHr = findViewById(R.id.btnWaterEndHr)
         tvHeroSubtitle = findViewById(R.id.tvHeroSubtitle)
         pbDaily = findViewById(R.id.pbDaily)
         tvDailyPct = findViewById(R.id.tvDailyPct)
@@ -337,6 +374,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<Button>(R.id.btnGlass300).setOnClickListener { store.setWaterGlassMl(300); refreshUI() }
         findViewById<Button>(R.id.btnGlass350).setOnClickListener { store.setWaterGlassMl(350); refreshUI() }
         findViewById<Button>(R.id.btnGlass500).setOnClickListener { store.setWaterGlassMl(500); refreshUI() }
+        btnWaterStartHr.setOnClickListener {
+            val next = if (store.getWaterStartHour() >= 11) 6 else store.getWaterStartHour() + 1
+            store.setWaterStartHour(next); refreshUI()
+        }
+        btnWaterEndHr.setOnClickListener {
+            val next = if (store.getWaterEndHour() >= 22) 19 else store.getWaterEndHour() + 1
+            store.setWaterEndHour(next); refreshUI()
+        }
+        findViewById<Button>(R.id.btnIntAuto).setOnClickListener { store.setWaterCustomIntervalMin(0); refreshUI() }
+        findViewById<Button>(R.id.btnInt60).setOnClickListener { store.setWaterCustomIntervalMin(60); refreshUI() }
+        findViewById<Button>(R.id.btnInt90).setOnClickListener { store.setWaterCustomIntervalMin(90); refreshUI() }
+        findViewById<Button>(R.id.btnInt120).setOnClickListener { store.setWaterCustomIntervalMin(120); refreshUI() }
         findViewById<Button>(R.id.btnWater3L).setOnClickListener { store.setWaterTargetMl(3000); refreshUI() }
         findViewById<Button>(R.id.btnWater35L).setOnClickListener { store.setWaterTargetMl(3500); refreshUI() }
         findViewById<Button>(R.id.btnWater4L).setOnClickListener { store.setWaterTargetMl(4000); refreshUI() }
@@ -690,10 +739,36 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
             }.start()
         }
+        val btnExport = Button(this).apply { text = "💾 1-Tap Export Backup (Save 6-Month Data)" }
+        btnExport.setOnClickListener {
+            exportBackupLauncher.launch("TransformationOS_Day${store.getChallengeDay()}_Backup.json")
+        }
+        val btnImport = Button(this).apply { text = "📂 1-Tap Restore Backup (Load Saved Data)" }
+        btnImport.setOnClickListener {
+            importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+        }
+        val btnTogglePill = Button(this).apply {
+            text = if (store.isFloatingPillEnabled()) "📌 Floating Top Pill: ON (Tap to Hide)" else "📌 Floating Top Pill: OFF (Tap to Show)"
+        }
+        btnTogglePill.setOnClickListener {
+            val next = !store.isFloatingPillEnabled()
+            store.setFloatingPillEnabled(next)
+            btnTogglePill.text = if (next) "📌 Floating Top Pill: ON (Tap to Hide)" else "📌 Floating Top Pill: OFF (Tap to Show)"
+            notifyHudService()
+        }
+        val btnToggleStatusIcon = Button(this).apply {
+            text = if (store.getStatusBarIconMode() == "PCT") "🔢 Status Bar Icon: Today % (Tap for Day)" else "🔢 Status Bar Icon: Day D# (Tap for %)"
+        }
+        btnToggleStatusIcon.setOnClickListener {
+            val next = if (store.getStatusBarIconMode() == "DAY") "PCT" else "DAY"
+            store.setStatusBarIconMode(next)
+            btnToggleStatusIcon.text = if (next == "PCT") "🔢 Status Bar Icon: Today % (Tap for Day)" else "🔢 Status Bar Icon: Day D# (Tap for %)"
+            notifyHudService()
+        }
         val btnPerm = Button(this).apply { text = "🛡 Open 4-Check Shield Permissions Wizard" }
         btnPerm.setOnClickListener { showPermissionsWizard() }
 
-        lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
+        lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
 
         AlertDialog.Builder(this)
             .setTitle("⚙ Transformation OS Settings")
@@ -774,6 +849,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         tvHeaderDay.text = "DAY $day / 180"
         ringView.setProgress(daily, sixM, day)
+        val (hmScores, hmToday) = store.getHeatmapScores()
+        heatmapView.setHeatmapData(hmScores, hmToday)
+        TransformWidgetProvider.updateAll(this)
+        notifyHudService()
         tvHeroSubtitle.text = "LOOK • BODY • MONEY • POWER • 5 WAQT NAMAJ • BUSINESS"
 
         pbDaily.progress = daily; tvDailyPct.text = "$daily%"
@@ -809,7 +888,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         // Tab 3: Remind
         swChallengePopups.isChecked = store.isChallengePopupEnabled()
         swWaterAlerts.isChecked = store.isWaterAlertsEnabled()
-        tvWaterSchedInfo.text = "Target: ${String.format(Locale.US, "%.2f", store.getWaterTargetMl() / 1000.0)}L ($wTarget × ${store.getWaterGlassMl()}ml) • Pop-up every ${store.getWaterIntervalMin()} min"
+        val sh = store.getWaterStartHour()
+        val eh = store.getWaterEndHour()
+        val shLabel = if (sh < 12) "$sh:00 AM" else "${if (sh == 12) 12 else sh - 12}:00 PM"
+        val ehLabel = "${eh - 12}:00 PM"
+        btnWaterStartHr.text = "Start: $shLabel"
+        btnWaterEndHr.text = "Stop: $ehLabel (Quiet Night)"
+        val intTag = if (store.getWaterCustomIntervalMin() == 0) "Auto (${store.getWaterIntervalMin()}m)" else "${store.getWaterCustomIntervalMin()}m"
+        tvWaterSchedInfo.text = "Target: ${String.format(Locale.US, "%.2f", store.getWaterTargetMl() / 1000.0)}L ($wTarget × ${store.getWaterGlassMl()}ml) • Every $intTag • Active $shLabel–$ehLabel"
         val rems = store.getMediaReminders()
         tvMediaCount.text = "Scheduled Media Reminders (${rems.size})"
         reminderAdapter.update(rems)
@@ -837,6 +923,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun isBatteryUnrestricted(): Boolean {
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
         return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun notifyHudService() {
+        try {
+            startService(Intent(this, TransformForegroundService::class.java).apply {
+                action = TransformForegroundService.ACTION_REFRESH_HUD
+            })
+        } catch (_: Exception) {}
     }
 
     private fun startBackgroundService() {
