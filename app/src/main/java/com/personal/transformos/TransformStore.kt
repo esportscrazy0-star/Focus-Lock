@@ -647,6 +647,100 @@ class TransformStore(context: Context) {
     fun getStatusBarIconMode(): String = prefs.getString("status_bar_icon_mode", "DAY") ?: "DAY" // "DAY" or "PCT"
     fun setStatusBarIconMode(m: String) = prefs.edit().putString("status_bar_icon_mode", m).apply()
 
+
+    // ── ASTAGFIRULLAH 1000x DAILY COUNTER ────────────────────────────────────
+    fun getAstagToday(): Int {
+        ensureInitializedAndRollover()
+        return prefs.getInt("astag_count_${todayKey()}", 0)
+    }
+    fun addAstag(delta: Int): Int {
+        ensureInitializedAndRollover()
+        val next = (getAstagToday() + delta).coerceAtLeast(0)
+        prefs.edit().putInt("astag_count_${todayKey()}", next).apply()
+        return next
+    }
+    fun resetAstagToday() {
+        ensureInitializedAndRollover()
+        prefs.edit().putInt("astag_count_${todayKey()}", 0).apply()
+    }
+
+    // ── WEEKLY VIDEO TARGET (Default: 2 Long + 2 Short, Customizable) ────────
+    private fun currentWeekKey(): String {
+        val cal = Calendar.getInstance()
+        return "${cal.get(Calendar.YEAR)}_W${cal.get(Calendar.WEEK_OF_YEAR)}"
+    }
+    fun getWeeklyLongTarget(): Int = prefs.getInt("vid_long_target", 2).coerceIn(1, 20)
+    fun setWeeklyLongTarget(v: Int) = prefs.edit().putInt("vid_long_target", v.coerceIn(1, 20)).apply()
+    fun getWeeklyShortTarget(): Int = prefs.getInt("vid_short_target", 2).coerceIn(1, 30)
+    fun setWeeklyShortTarget(v: Int) = prefs.edit().putInt("vid_short_target", v.coerceIn(1, 30)).apply()
+    fun getWeeklyLongDone(): Int = prefs.getInt("vid_long_done_${currentWeekKey()}", 0)
+    fun addWeeklyLongDone(delta: Int) {
+        val n = (getWeeklyLongDone() + delta).coerceAtLeast(0)
+        prefs.edit().putInt("vid_long_done_${currentWeekKey()}", n).apply()
+    }
+    fun getWeeklyShortDone(): Int = prefs.getInt("vid_short_done_${currentWeekKey()}", 0)
+    fun addWeeklyShortDone(delta: Int) {
+        val n = (getWeeklyShortDone() + delta).coerceAtLeast(0)
+        prefs.edit().putInt("vid_short_done_${currentWeekKey()}", n).apply()
+    }
+
+    // ── 4-TIME CUSTOM DREAM / MAA-ER GHOR / KOSTO POP-UP ─────────────────────
+    fun isDreamPopupsEnabled(): Boolean = prefs.getBoolean("dream_popups_enabled", true)
+    fun setDreamPopupsEnabled(v: Boolean) = prefs.edit().putBoolean("dream_popups_enabled", v).apply()
+    fun getDreamPopupTimes(): List<String> {
+        val raw = prefs.getString("dream_popup_times", "09:30,13:30,17:30,21:30") ?: "09:30,13:30,17:30,21:30"
+        val parts = raw.split(",").map { it.trim() }.filter { it.matches(Regex("^\d{2}:\d{2}$")) }
+        return if (parts.size == 4) parts else listOf("09:30", "13:30", "17:30", "21:30")
+    }
+    fun setDreamPopupTimes(times: List<String>) {
+        prefs.edit().putString("dream_popup_times", times.take(4).joinToString(",")).apply()
+    }
+    fun getDreamPopupMessage(): String = prefs.getString(
+        "dream_popup_msg",
+        "Maa-er ghor, tomar sopno ar kosto kokhono bhulbe na! Time waste bondho koro — Weekly Video Target & 6-Month Transformation complete kortei hobe."
+    ) ?: ""
+    fun setDreamPopupMessage(msg: String) {
+        if (msg.isNotBlank()) prefs.edit().putString("dream_popup_msg", msg.trim()).apply()
+    }
+
+    // ── COMPLETE GYM & FITNESS TRACKING SYSTEM ───────────────────────────────
+    fun getCurrentWeightKg(): Float = prefs.getFloat("gym_weight_kg", 45.0f)
+    fun setCurrentWeightKg(kg: Float) = prefs.edit().putFloat("gym_weight_kg", kg.coerceIn(30f, 120f)).apply()
+
+    fun getGymCheckedSet(dayTag: String): MutableSet<String> {
+        ensureInitializedAndRollover()
+        val key = "gym_done_${todayKey()}_$dayTag"
+        return (prefs.getStringSet(key, emptySet()) ?: emptySet()).toMutableSet()
+    }
+    fun toggleGymExercise(dayTag: String, exId: String): Boolean {
+        val set = getGymCheckedSet(dayTag)
+        val nowChecked = if (set.contains(exId)) { set.remove(exId); false } else { set.add(exId); true }
+        prefs.edit().putStringSet("gym_done_${todayKey()}_$dayTag", set).apply()
+        return nowChecked
+    }
+
+    fun getDietCheckedSet(): MutableSet<String> {
+        ensureInitializedAndRollover()
+        return (prefs.getStringSet("gym_diet_${todayKey()}", emptySet()) ?: emptySet()).toMutableSet()
+    }
+    fun toggleDietMeal(mealId: String): Boolean {
+        val set = getDietCheckedSet()
+        val nowChecked = if (set.contains(mealId)) { set.remove(mealId); false } else { set.add(mealId); true }
+        prefs.edit().putStringSet("gym_diet_${todayKey()}", set).apply()
+        return nowChecked
+    }
+    fun getTodayProteinGrams(): Int {
+        val set = getDietCheckedSet()
+        var g = 0
+        if (set.contains("m1")) g += 15 // Breakfast: 60g Sattu + Bananas
+        if (set.contains("m2")) g += 22 // Brunch: Rice + Dal + 2 Eggs/Chicken
+        if (set.contains("m3")) g += 15 // Lunch: Rice + Dal + Dahi
+        if (set.contains("m4")) g += 4  // Pre-Workout: Boiled Potatoes / Banana
+        if (set.contains("m5")) g += 26 // Post-Workout: 50g Soya Chunks
+        if (set.contains("m6")) g += 20 // Dinner: Rice + 2 Eggs/Chicken
+        return g
+    }
+
     // ── Triggers & API Keys (Gemini + ElevenLabs) ───────────────────────────
     fun hasTriggerFired(tag: String): Boolean { ensureInitializedAndRollover(); return (prefs.getStringSet("fired_triggers", emptySet()) ?: emptySet()).contains(tag) }
     fun markTriggerFired(tag: String) {

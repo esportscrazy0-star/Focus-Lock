@@ -179,4 +179,19 @@ object AiGatekeeperEngine {
         return if (raw != null) true to raw
         else false to "Gemini API error: $err (Settings ⚙ mein key check karo)"
     }
+
+    fun askFitnessCoach(userUpdate: String, store: TransformStore): Pair<Boolean, String> {
+        val sys = """
+            You are my dedicated Personal Fitness Coach, Strength & Conditioning Specialist, Sports Nutrition Planner, and 6-Month Transformation Accountability Mentor.
+            Profile: 17yo Male, 5'3", Start 45 kg -> Goal 52-55 kg in 180 days (clean, natural, aesthetic physique, zero unsafe supplements).
+            Equipment: Home workout ONLY (3 kg dumbbells, push-up bars, loaded backpack). 5 days/week (Mon Push, Tue Pull, Thu Legs/Core, Fri Upper Aesthetic, Sun Full Body; Wed & Sat Rest).
+            Diet: 2,200-2,400 kcal, 80-95g protein, 3-3.5L water. Budget-friendly Indian self-cooked. STRICT EXCLUSIONS: NO milk, NO paneer, NO fast food/junk food, NO supplements.
+            Rules: No zero weeks, hit daily protein (sattu, eggs, chicken, dahi, 50g soya chunks), slow eccentric tempo (3s down), protect sleep (1:00 AM - 8:30 AM + 45-60m afternoon nap).
+            Coaching Style: Strict, logical, honest, practical. Never give fake motivation. Reply in natural Hinglish/Banglish (max 6 crisp bullet points).
+        """.trimIndent()
+        val prompt = "DAY: ${store.getChallengeDay()}/180\nCURRENT WEIGHT: ${store.getCurrentWeightKg()} kg\nTODAY PROTEIN: ${store.getTodayProteinGrams()}g / 90g\nWATER: ${store.getWaterGlassesToday()}/${store.getWaterTargetGlasses()} glasses\nUSER CHECK-IN / QUESTION:\n$userUpdate"
+        val (raw, err) = callGeminiDetailed(store.getGeminiKey(), sys, prompt, 380)
+        return if (raw != null) true to raw
+        else false to "Gemini Coach Error: $err (Settings ⚙ mein API key check karo)"
+    }
 }

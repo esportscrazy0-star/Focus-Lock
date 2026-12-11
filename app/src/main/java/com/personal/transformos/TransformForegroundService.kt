@@ -363,6 +363,21 @@ class TransformForegroundService : Service() {
             }
         }
 
+        // 1B. 4-TIME CUSTOM DREAM / MAA-ER GHOR / VIDEO TARGET POP-UPS!
+        if (store.isDreamPopupsEnabled()) {
+            val dTimes = store.getDreamPopupTimes()
+            dTimes.forEachIndexed { idx, tStr ->
+                val tag = "dream_slot_${idx}_$tStr"
+                if (nowHM == tStr && !store.hasTriggerFired(tag)) {
+                    store.markTriggerFired(tag)
+                    VibrationHelper.strongAlert(this)
+                    val i = Intent(this, DreamPopupActivity::class.java).putExtra("slot", "DREAM CHECK #${idx + 1} ($tStr)")
+                    fireReliablePopup(i, 9200 + idx, "🔥 Maa-er Ghor & Video Target ($tStr)", store.getDreamPopupMessage().take(90))
+                    return
+                }
+            }
+        }
+
         // 2. CUSTOM MEDIA REMINDER VAULT (Video / Photo / Text at Exact Scheduled Time!)
         for (rem in store.getMediaReminders()) {
             if (!rem.enabled) continue

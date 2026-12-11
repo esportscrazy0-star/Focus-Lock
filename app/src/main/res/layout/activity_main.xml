@@ -64,7 +64,38 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                                <!-- 180-Day Streak Heatmap Calendar -->
+                                                <!-- Astagfirullah 1000x Daily Counter -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card_emerald">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📿 ASTAGFIRULLAH (1000 / DAY)" android:textColor="#34D399" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.06" />
+                        <TextView android:id="@+id/tvAstagCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 / 1000" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <ProgressBar android:id="@+id/pbAstag" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="8dp" android:max="1000" android:progress="0" android:progressDrawable="@drawable/prog_emerald" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+                        <Button android:id="@+id/btnAstag1" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_emerald" android:text="+1" android:textColor="#04101B" android:textSize="12sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAstag10" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="+10" android:textColor="#34D399" android:textSize="12sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAstag33" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="+33" android:textColor="#34D399" android:textSize="12sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAstag100" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="+100" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAstagReset" android:layout_width="42dp" android:layout_height="34dp" android:background="@drawable/bg_btn_surface" android:text="↺" android:textColor="#FDA4AF" android:textSize="13sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Weekly Video Target + Maa-er Ghor / Sopno 4-Time Pop-up -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card_gold">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🎬 VIDEO TARGET &amp; MAA-ER SOPNO (4x POP-UP)" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.04" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tvVideoTargetSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Weekly: Long 0/2  •  Short 0/2" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvDreamTimesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="4x Pop-ups: 09:30, 13:30, 17:30, 21:30 (ON)" android:textColor="#CBD5E1" android:textSize="11sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+                        <Button android:id="@+id/btnAddLongVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_gold" android:text="+1 Long" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAddShortVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_cyan" android:text="+1 Short" android:textAllCaps="false" android:textColor="#04101B" android:textSize="11sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnEditDreamPopups" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="⚙ Custom" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="11sp" />
+                        <Button android:id="@+id/btnTestDreamPopup" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="▶ Test" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 180-Day Streak Heatmap Calendar -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
                         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="📅 180-DAY STREAK HEATMAP" android:textColor="#F8FAFC" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.06" />
@@ -248,6 +279,56 @@
 
             <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvVoiceSections" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp" />
         </LinearLayout>
+        <!-- TAB 5: DEDICATED GYM & 6-MONTH BODY TRANSFORMATION SYSTEM -->
+        <ScrollView android:id="@+id/tabGym" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:fillViewport="true">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp" android:paddingBottom="28dp">
+
+                <!-- Weight & 6-Month Roadmap Card -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:background="@drawable/bg_card_hero">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🏋️ 6-MONTH BODY TRANSFORMATION" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.06" />
+                        <Button android:id="@+id/btnLogWeight" android:layout_width="wrap_content" android:layout_height="30dp" android:paddingHorizontal="10dp" android:background="@drawable/bg_btn_gold" android:text="+ Log Weight" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tvGymWeightStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Current: 45.0 kg  →  Goal: 52–55 kg (Natural Lean)" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Roadmap: D30: 46.5-47kg • D60: 48-48.5kg • D90: 49.5-50.5kg • D120: 51-52kg • D150: 52-53.5kg • D180: 53-55kg" android:textColor="#94A3B8" android:textSize="11sp" android:lineSpacingExtra="2dp" />
+                </LinearLayout>
+
+                <!-- Weekly Home Workout Schedule (7:00 PM - 8:00 PM) -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card">
+                    <TextView android:id="@+id/tvGymWorkoutTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="🔥 TODAY'S WORKOUT (7:00 PM – 8:00 PM)" android:textColor="#00E5FF" android:textSize="13sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="3kg Dumbbells + Push-up Bars + Loaded Backpack • Slow 3s Eccentric" android:textColor="#94A3B8" android:textSize="10sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+                        <Button android:id="@+id/btnDayMon" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/bg_btn_surface" android:text="Mon" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="10sp" />
+                        <Button android:id="@+id/btnDayTue" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/bg_btn_surface" android:text="Tue" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="10sp" />
+                        <Button android:id="@+id/btnDayWed" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/bg_btn_surface" android:text="Wed" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="10sp" />
+                        <Button android:id="@+id/btnDayThu" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/bg_btn_surface" android:text="Thu" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="10sp" />
+                        <Button android:id="@+id/btnDayFri" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/bg_btn_surface" android:text="Fri" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="10sp" />
+                        <Button android:id="@+id/btnDaySat" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:layout_marginEnd="3dp" android:background="@drawable/bg_btn_surface" android:text="Sat" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="10sp" />
+                        <Button android:id="@+id/btnDaySun" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="Sun" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="10sp" />
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/gymExercisesContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="10dp" />
+                </LinearLayout>
+
+                <!-- Budget Indian Diet & Protein Tracker (NO Milk, NO Paneer, NO Fast Food) -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card_emerald">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🥗 INDIAN DIET &amp; PROTEIN TRACKER" android:textColor="#34D399" android:textSize="12sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvGymProtein" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0 / 90g Protein" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Target: 2,200–2,400 kcal • NO Milk • NO Paneer • NO Fast Food" android:textColor="#94A3B8" android:textSize="10sp" />
+                    <ProgressBar android:id="@+id/pbGymProtein" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="8dp" android:max="95" android:progress="0" android:progressDrawable="@drawable/prog_emerald" />
+                    <LinearLayout android:id="@+id/gymDietContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="8dp" />
+                </LinearLayout>
+
+                <!-- Personal AI Fitness Coach & Weekly Sunday Check-in -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card_purple">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="🤖 PERSONAL FITNESS COACH (GEMINI AI)" android:textColor="#C084FC" android:textSize="12sp" android:textStyle="bold" />
+                    <EditText android:id="@+id/etGymCoachInput" android:layout_width="match_parent" android:layout_height="76dp" android:layout_marginTop="8dp" android:padding="10dp" android:gravity="top|start" android:background="@drawable/bg_input" android:hint="Sunday check-in likho (workouts/5, diet, sleep, reps) ya coach se kuch pucho..." android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="12sp" />
+                    <Button android:id="@+id/btnAskGymCoach" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="8dp" android:background="@drawable/bg_btn_purple" android:text="⚡ Ask Strict Fitness Coach / Sunday Check-in" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvGymCoachReply" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="#E9D5FF" android:textSize="12sp" android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
     </FrameLayout>
 
     <!-- Sleek Luxury 5-Tab Bottom Navigation Bar -->
@@ -257,5 +338,6 @@
         <Button android:id="@+id/btnNavRemind" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="💧\nRemind" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
         <Button android:id="@+id/btnNavMind" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="🧠\nMind" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
         <Button android:id="@+id/btnNavVoice" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="🎙\nVoice" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
+        <Button android:id="@+id/btnNavGym" android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@android:color/transparent" android:text="🏋️\nGym" android:textAllCaps="false" android:textColor="#94A3B8" android:textSize="10sp" android:lineSpacingExtra="-2dp" />
     </LinearLayout>
 </LinearLayout>

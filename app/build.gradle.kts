@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "3.5-DualEngineLock"
+        versionCode = 10
+        versionName = "3.7-UnlimitedPillars"
     }
 
     buildTypes {

@@ -22,6 +22,7 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.accessibility.AccessibilityManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -210,6 +211,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tabRemind = findViewById(R.id.tabRemind)
         tabMind = findViewById(R.id.tabMind)
         tabVoice = findViewById(R.id.tabVoice)
+        tabGym = findViewById(R.id.tabGym)
+        tvAstagCount = findViewById(R.id.tvAstagCount)
+        pbAstag = findViewById(R.id.pbAstag)
+        tvVideoTargetSummary = findViewById(R.id.tvVideoTargetSummary)
+        tvDreamTimesSummary = findViewById(R.id.tvDreamTimesSummary)
+        tvGymWeightStatus = findViewById(R.id.tvGymWeightStatus)
+        tvGymWorkoutTitle = findViewById(R.id.tvGymWorkoutTitle)
+        gymExercisesContainer = findViewById(R.id.gymExercisesContainer)
+        tvGymProtein = findViewById(R.id.tvGymProtein)
+        pbGymProtein = findViewById(R.id.pbGymProtein)
+        gymDietContainer = findViewById(R.id.gymDietContainer)
+        etGymCoachInput = findViewById(R.id.etGymCoachInput)
+        tvGymCoachReply = findViewById(R.id.tvGymCoachReply)
         navButtons = listOf(
             findViewById(R.id.btnNavHome),
             findViewById(R.id.btnNavShield),
@@ -442,6 +456,68 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }.start()
         }
         btnViewJournalHistory.setOnClickListener { showJournalHistoryDialog() }
+
+        // Astagfirullah 1000x Daily Counter
+        findViewById<Button>(R.id.btnAstag1).setOnClickListener { store.addAstag(1); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnAstag10).setOnClickListener { store.addAstag(10); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnAstag33).setOnClickListener { store.addAstag(33); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnAstag100).setOnClickListener { store.addAstag(100); VibrationHelper.success(this); refreshUI() }
+        findViewById<Button>(R.id.btnAstagReset).setOnClickListener { store.resetAstagToday(); refreshUI() }
+
+        // Video Target & Maa-er Ghor 4x Custom Pop-up
+        findViewById<Button>(R.id.btnAddLongVid).setOnClickListener { store.addWeeklyLongDone(1); VibrationHelper.success(this); refreshUI() }
+        findViewById<Button>(R.id.btnAddShortVid).setOnClickListener { store.addWeeklyShortDone(1); VibrationHelper.success(this); refreshUI() }
+        findViewById<Button>(R.id.btnEditDreamPopups).setOnClickListener { showDreamPopupCustomizerDialog() }
+        findViewById<Button>(R.id.btnTestDreamPopup).setOnClickListener {
+            startActivity(Intent(this, DreamPopupActivity::class.java).putExtra("slot", "TEST DREAM CHECK"))
+        }
+
+        // Gym Section: Default to today's day of week
+        selectedGymDay = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
+            java.util.Calendar.MONDAY -> "MON"
+            java.util.Calendar.TUESDAY -> "TUE"
+            java.util.Calendar.WEDNESDAY -> "WED"
+            java.util.Calendar.THURSDAY -> "THU"
+            java.util.Calendar.FRIDAY -> "FRI"
+            java.util.Calendar.SATURDAY -> "SAT"
+            else -> "SUN"
+        }
+        findViewById<Button>(R.id.btnDayMon).setOnClickListener { selectedGymDay = "MON"; renderGymTab() }
+        findViewById<Button>(R.id.btnDayTue).setOnClickListener { selectedGymDay = "TUE"; renderGymTab() }
+        findViewById<Button>(R.id.btnDayWed).setOnClickListener { selectedGymDay = "WED"; renderGymTab() }
+        findViewById<Button>(R.id.btnDayThu).setOnClickListener { selectedGymDay = "THU"; renderGymTab() }
+        findViewById<Button>(R.id.btnDayFri).setOnClickListener { selectedGymDay = "FRI"; renderGymTab() }
+        findViewById<Button>(R.id.btnDaySat).setOnClickListener { selectedGymDay = "SAT"; renderGymTab() }
+        findViewById<Button>(R.id.btnDaySun).setOnClickListener { selectedGymDay = "SUN"; renderGymTab() }
+
+        findViewById<Button>(R.id.btnLogWeight).setOnClickListener {
+            val et = EditText(this).apply {
+                setText(String.format(Locale.US, "%.1f", store.getCurrentWeightKg()))
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Log Current Weight (kg)")
+                .setView(et)
+                .setPositiveButton("Save") { _, _ ->
+                    val w = et.text.toString().toFloatOrNull()
+                    if (w != null) { store.setCurrentWeightKg(w); refreshUI() }
+                }
+                .setNegativeButton("Cancel", null).show()
+        }
+
+        findViewById<Button>(R.id.btnAskGymCoach).setOnClickListener {
+            val q = etGymCoachInput.text.toString().trim().ifBlank {
+                "Weekly Sunday Check-in: Analyze my current progress and tell me what to focus on next week."
+            }
+            tvGymCoachReply.visibility = View.VISIBLE
+            tvGymCoachReply.text = "🤖 Fitness Coach analyzing..."
+            Thread {
+                val (ok, rep) = AiGatekeeperEngine.askFitnessCoach(q, store)
+                runOnUiThread {
+                    tvGymCoachReply.text = if (ok) "🏋️ COACH:\n$rep" else "❌ $rep"
+                }
+            }.start()
+        }
         findViewById<Button>(R.id.btnAddWeakness).setOnClickListener { showAddWeaknessDialog() }
         findViewById<Button>(R.id.btnUpdateWeakness).setOnClickListener { showUpdateWeaknessDialog() }
 
@@ -491,19 +567,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun showAddRoutineDialog() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 12) }
-        val etTask = EditText(this).apply { hint = "Routine task (e.g. 50 Pushups, Cold Shower)" }
-        val pillars = arrayOf("BODY", "LOOK", "MONEY", "POWER", "NAMAJ", "BUSINESS")
+        val etTask = EditText(this).apply { hint = "Routine task (e.g. Tongue Twister 10m, 50 Pushups)" }
+        val pillars = arrayOf("SPEAKING", "VOICE", "SKILL", "CONTENT", "BODY", "LOOK", "MIND", "STUDY", "DEEN", "MONEY", "BUSINESS", "DISCIPLINE")
         var pIdx = 0
-        val btnPillar = Button(this).apply { text = "Pillar: ${pillars[pIdx]} (Tap to change)" }
-        btnPillar.setOnClickListener { pIdx = (pIdx + 1) % pillars.size; btnPillar.text = "Pillar: ${pillars[pIdx]}" }
-        lay.addView(etTask); lay.addView(btnPillar)
+        val btnPillar = Button(this).apply { text = "Preset Pillar: ${pillars[pIdx]} (Tap to change)" }
+        btnPillar.setOnClickListener { pIdx = (pIdx + 1) % pillars.size; btnPillar.text = "Preset Pillar: ${pillars[pIdx]}" }
+        val etCustomPillar = EditText(this).apply { hint = "Or type ANY custom pillar (e.g. COMMUNICATION, EDITING)" }
+        lay.addView(etTask); lay.addView(btnPillar); lay.addView(etCustomPillar)
 
         AlertDialog.Builder(this)
             .setTitle("+ Add Daily Routine Task")
             .setView(lay)
             .setPositiveButton("ADD") { _, _ ->
                 val t = etTask.text.toString().trim()
-                if (t.isNotEmpty()) { store.addRoutineTask(t, pillars[pIdx]); refreshUI() }
+                val customP = etCustomPillar.text.toString().trim().uppercase(Locale.US)
+                val finalPillar = if (customP.isNotEmpty()) customP else pillars[pIdx]
+                if (t.isNotEmpty()) { store.addRoutineTask(t, finalPillar); refreshUI() }
             }
             .setNegativeButton("Cancel", null).show()
     }
@@ -735,6 +814,157 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun showDreamPopupCustomizerDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
+        val etLong = EditText(this).apply { hint = "Weekly Long Videos Target (e.g. 2)"; setText(store.getWeeklyLongTarget().toString()) }
+        val etShort = EditText(this).apply { hint = "Weekly Short Videos Target (e.g. 2)"; setText(store.getWeeklyShortTarget().toString()) }
+        val etTimes = EditText(this).apply {
+            hint = "4 Pop-up Times (HH:mm, comma separated)"
+            setText(store.getDreamPopupTimes().joinToString(","))
+        }
+        val etMsg = EditText(this).apply {
+            hint = "Maa-er ghor / sopno / kosto message"
+            setText(store.getDreamPopupMessage())
+        }
+        val cbOn = CheckBox(this).apply {
+            text = "Enable 4x Daily Dream Pop-ups"
+            isChecked = store.isDreamPopupsEnabled()
+        }
+        lay.addView(TextView(this).apply { text = "Weekly Long Video Target:" }); lay.addView(etLong)
+        lay.addView(TextView(this).apply { text = "Weekly Short Video Target:" }); lay.addView(etShort)
+        lay.addView(TextView(this).apply { text = "4 Daily Pop-up Times (24h HH:mm):" }); lay.addView(etTimes)
+        lay.addView(TextView(this).apply { text = "Custom Emotional / Maa-er Sopno Message:" }); lay.addView(etMsg)
+        lay.addView(cbOn)
+
+        AlertDialog.Builder(this)
+            .setTitle("🎬 Customize Video Target & 4x Pop-ups")
+            .setView(lay)
+            .setPositiveButton("Save") { _, _ ->
+                etLong.text.toString().toIntOrNull()?.let { store.setWeeklyLongTarget(it) }
+                etShort.text.toString().toIntOrNull()?.let { store.setWeeklyShortTarget(it) }
+                val parsed = etTimes.text.toString().split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
+                if (parsed.size == 4) store.setDreamPopupTimes(parsed)
+                store.setDreamPopupMessage(etMsg.text.toString())
+                store.setDreamPopupsEnabled(cbOn.isChecked)
+                Toast.makeText(this, "✅ Video Target & 4x Dream Pop-ups Saved!", Toast.LENGTH_SHORT).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun renderGymTab() {
+        tvGymWeightStatus.text = "Current: ${String.format(Locale.US, "%.1f", store.getCurrentWeightKg())} kg  →  Goal: 52–55 kg (Day ${store.getChallengeDay()}/180)"
+
+        val workouts: Map<String, Pair<String, List<Pair<String, String>>>> = mapOf(
+            "MON" to ("MONDAY: Push (Chest, Shoulders, Triceps)" to listOf(
+                "w0" to "Warm-up (5–7m): Arm circles, wrist mobility, 15 squats, 10 incline push-ups",
+                "m1" to "1. Push-up Bar Regular Push-ups: 4 x 8–15 (90s rest)",
+                "m2" to "2. Decline Push-ups: 3 x 8–12 (90s rest)",
+                "m3" to "3. Dumbbell Shoulder Press (3kg): 4 x 15–20 (60s rest)",
+                "m4" to "4. Dumbbell Lateral Raises (3kg): 4 x 15–20 (60s rest)",
+                "m5" to "5. Chair/Bed Tricep Dips: 3 x 10–15 (60s rest)",
+                "m6" to "6. Dumbbell Overhead Tricep Ext (3kg): 3 x 15–20 (60s rest)"
+            )),
+            "TUE" to ("TUESDAY: Pull (Back, Biceps, Rear Delts)" to listOf(
+                "w0" to "Warm-up (5–7m): Arm circles, shoulder mobility, 15 squats",
+                "t1" to "1. Backpack/DB Bent-Over Rows: 4 x 12–15 (90s rest)",
+                "t2" to "2. Towel/Doorway Rows (or Superman Hold): 3 x 12–15 (60s rest)",
+                "t3" to "3. Dumbbell Rear Delt Fly (3kg): 3 x 15–20 (60s rest)",
+                "t4" to "4. Dumbbell Bicep Curls (3s slow): 4 x 15–20 (60s rest)",
+                "t5" to "5. Dumbbell Hammer Curls: 3 x 15–20 (60s rest)",
+                "t6" to "6. Concentration Curls (3kg): 3 x 12–15 (45s rest)"
+            )),
+            "WED" to ("WEDNESDAY: Active Rest & Recovery" to listOf(
+                "r1" to "Light walk (5,000–6,000 steps) + Full-body stretching (15m)",
+                "r2" to "Hit 80–95g Protein + 3.5L Water + Afternoon Power Nap"
+            )),
+            "THU" to ("THURSDAY: Legs & Core" to listOf(
+                "w0" to "Warm-up (5–7m): Hip circles, 15 bodyweight squats, ankle mobility",
+                "th1" to "1. Bodyweight / Backpack Squats: 4 x 15–20 (90s rest)",
+                "th2" to "2. Bulgarian Split Squats: 3 x 10–12/leg (90s rest)",
+                "th3" to "3. Dumbbell Romanian Deadlifts (RDL): 3 x 15–20 (60s rest)",
+                "th4" to "4. Single-Leg Standing Calf Raises: 4 x 20–25 (45s rest)",
+                "th5" to "5. Lying Leg Raises: 3 x 12–15 (45s rest)",
+                "th6" to "6. Forearm Plank: 3 x 45–60 sec (60s rest)"
+            )),
+            "FRI" to ("FRIDAY: Upper Body (Aesthetic Focus)" to listOf(
+                "w0" to "Warm-up (5–7m): Arm circles, wrist mobility, 10 incline push-ups",
+                "f1" to "1. Wide-Grip Push-up Bar Push-ups: 4 x 10–15 (90s rest)",
+                "f2" to "2. Pike Push-ups: 3 x 8–12 (90s rest)",
+                "f3" to "3. Single-Arm Backpack Rows: 4 x 12–15 (60s rest)",
+                "f4" to "4. Dumbbell Lateral Raises (3kg): 4 x 15–20 (60s rest)",
+                "f5" to "5. Diamond / Close-Grip Push-ups: 3 x 8–12 (60s rest)",
+                "f6" to "6. Dumbbell Zottman Curls: 3 x 12–15 (60s rest)"
+            )),
+            "SAT" to ("SATURDAY: Active Rest & Recovery" to listOf(
+                "r1" to "Light walk (5,000–6,000 steps) + Stretching",
+                "r2" to "Hit 80–95g Protein + Sleep Discipline (1:00 AM)"
+            )),
+            "SUN" to ("SUNDAY: Full Body + Weak Points" to listOf(
+                "w0" to "Warm-up (5–7m): Full mobility + 15 squats + 10 push-ups",
+                "s1" to "1. Slow-Tempo Push-up Bar Push-ups (3s down): 3 x 10–15 (90s rest)",
+                "s2" to "2. Backpack Lunges: 3 x 12/leg (90s rest)",
+                "s3" to "3. Backpack Rows: 3 x 15 (60s rest)",
+                "s4" to "4. Lateral Raises + Front Raises: 3 x 15 each (60s rest)",
+                "s5" to "5. Bicep Curls + Tricep Dips (Superset): 3 x 12–15 (60s rest)",
+                "s6" to "6. Bicycle Crunches: 3 x 20 (45s rest)"
+            ))
+        )
+
+        val (title, exList) = workouts[selectedGymDay] ?: workouts["MON"]!!
+        tvGymWorkoutTitle.text = "🔥 $title"
+        gymExercisesContainer.removeAllViews()
+        val doneSet = store.getGymCheckedSet(selectedGymDay)
+        for ((exId, label) in exList) {
+            val cb = CheckBox(this).apply {
+                text = label
+                setTextColor(android.graphics.Color.parseColor("#E2E8F0"))
+                textSize = 12f
+                isChecked = doneSet.contains(exId)
+                setPadding(6, 8, 6, 8)
+                setOnClickListener {
+                    store.toggleGymExercise(selectedGymDay, exId)
+                    VibrationHelper.tap(this@MainActivity)
+                }
+            }
+            gymExercisesContainer.addView(cb)
+        }
+
+        // Diet & Protein Checklist
+        val meals = listOf(
+            "m1" to "9:00 AM Breakfast: 60g Sattu + 1–2 Bananas (~15g protein)",
+            "m2" to "12:00 PM Brunch: 1.5 katori Rice + Dal + Sabzi + 2 Eggs/Chicken (~22g)",
+            "m3" to "2:30 PM Lunch: 2 katori Rice + Dal/Sabzi + 1 katori Dahi (~15g)",
+            "m4" to "6:00 PM Pre-Workout: 1–2 Boiled Potatoes or 1 Banana (~4g)",
+            "m5" to "8:15 PM Post-Workout: 50g Soya Chunks boiled & sautéed (~26g)",
+            "m6" to "9:30 PM Dinner: 1.5–2 katori Rice + 2 Eggs/Chicken + Sabzi (~20g)"
+        )
+        gymDietContainer.removeAllViews()
+        val dietDone = store.getDietCheckedSet()
+        for ((mId, mLabel) in meals) {
+            val cb = CheckBox(this).apply {
+                text = mLabel
+                setTextColor(android.graphics.Color.parseColor("#D1FAE5"))
+                textSize = 12f
+                isChecked = dietDone.contains(mId)
+                setPadding(6, 7, 6, 7)
+                setOnClickListener {
+                    store.toggleDietMeal(mId)
+                    VibrationHelper.tap(this@MainActivity)
+                    refreshGymProteinHeader()
+                }
+            }
+            gymDietContainer.addView(cb)
+        }
+        refreshGymProteinHeader()
+    }
+
+    private fun refreshGymProteinHeader() {
+        val prot = store.getTodayProteinGrams()
+        tvGymProtein.text = "$prot / 90g Protein"
+        pbGymProtein.progress = prot.coerceAtMost(95)
+    }
+
     private fun showJournalHistoryDialog() {
         val dates = store.getAllJournalDatesDesc()
         if (dates.isEmpty()) {
@@ -870,6 +1100,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tabRemind.visibility = if (idx == 2) View.VISIBLE else View.GONE
         tabMind.visibility = if (idx == 3) View.VISIBLE else View.GONE
         tabVoice.visibility = if (idx == 4) View.VISIBLE else View.GONE
+        tabGym.visibility = if (idx == 5) View.VISIBLE else View.GONE
         navButtons.forEachIndexed { i, b ->
             b.setBackgroundResource(if (i == idx) R.drawable.bg_nav_active else android.R.color.transparent)
             b.setTextColor(ContextCompat.getColor(this, if (i == idx) android.R.color.white else android.R.color.darker_gray))
@@ -906,6 +1137,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ringView.setProgress(daily, sixM, day)
         val (hmScores, hmToday) = store.getHeatmapScores()
         heatmapView.setHeatmapData(hmScores, hmToday)
+        val astag = store.getAstagToday()
+        tvAstagCount.text = "$astag / 1000"
+        pbAstag.progress = astag.coerceAtMost(1000)
+        tvVideoTargetSummary.text = "Weekly: Long ${store.getWeeklyLongDone()}/${store.getWeeklyLongTarget()}  •  Short ${store.getWeeklyShortDone()}/${store.getWeeklyShortTarget()}"
+        tvDreamTimesSummary.text = "4x Pop-ups: ${store.getDreamPopupTimes().joinToString(", ")} (${if (store.isDreamPopupsEnabled()) "ON" else "OFF"})"
+        renderGymTab()
         TransformWidgetProvider.updateAll(this)
         notifyHudService()
         tvHeroSubtitle.text = "LOOK • BODY • MONEY • POWER • 5 WAQT NAMAJ • BUSINESS"
