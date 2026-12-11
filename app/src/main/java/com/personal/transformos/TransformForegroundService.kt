@@ -4,7 +4,13 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.AppOpsManager
 import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.os.PowerManager
+import android.os.Process
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
@@ -44,6 +50,9 @@ class TransformForegroundService : Service() {
         const val ACTION_REFRESH_HUD = "com.personal.transformos.ACTION_REFRESH_HUD"
     }
 
+    private var lastUsageKickTs = 0L
+    private var lastUsagePkg = ""
+
     private val ticker = object : Runnable {
         override fun run() {
             try {
@@ -52,6 +61,113 @@ class TransformForegroundService : Service() {
             } catch (_: Exception) {}
             handler.postDelayed(this, 20_000L)
         }
+    }
+
+    // ENGINE 2: UsageStatsManager 1.5-sec Watchdog (Works even if Samsung freezes Accessibility!)
+    private val usageEnforcer = object : Runnable {
+        override fun run() {
+            try {
+                if (::store.isInitialized && hasUsageAccess()) {
+                    val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    if (pm?.isInteractive != false) {
+                        val fgPkg = queryForegroundAppUsage()
+                        if (fgPkg.isNotBlank() && fgPkg != packageName) {
+                            enforceViaUsageEngine(fgPkg)
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            handler.postDelayed(this, 1500L)
+        }
+    }
+
+    private fun hasUsageAccess(): Boolean {
+        return try {
+            val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            val mode = appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) { false }
+    }
+
+    private fun queryForegroundAppUsage(): String {
+        return try {
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val now = System.currentTimeMillis()
+            val events = usm.queryEvents(now - 10_000L, now)
+            val ev = UsageEvents.Event()
+            var latest = ""
+            while (events.hasNextEvent()) {
+                events.getNextEvent(ev)
+                if (ev.eventType == UsageEvents.Event.ACTIVITY_RESUMED || ev.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                    val p = ev.packageName ?: ""
+                    if (p.isNotBlank() && p != "com.android.systemui" && !p.contains("inputmethod") && !p.contains("honeyboard")) {
+                        latest = p
+                    }
+                }
+            }
+            if (latest.isNotBlank()) lastUsagePkg = latest
+            lastUsagePkg
+        } catch (_: Exception) { "" }
+    }
+
+    private fun enforceViaUsageEngine(pkg: String) {
+        if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
+
+        val isInsta = store.isInstagramPkg(pkg)
+        val isBlocked = store.getBlockedApps().contains(pkg)
+        if (!isInsta && !isBlocked) return
+
+        if (isInsta) {
+            if (store.isHardcoreActive()) {
+                kickViaUsageEngine(pkg, null, "HARDCORE MODE ACTIVE")
+                return
+            }
+            if (store.isInstaEmergencyUnlocked()) return
+            if (store.isInstaLockedBefore1PM()) {
+                kickViaUsageEngine(pkg, "EMERGENCY_INSTA", "INSTAGRAM LOCKED UNTIL 1:00 PM")
+                return
+            }
+            if (store.isInstaLimitReached()) {
+                kickViaUsageEngine(pkg, "EMERGENCY_INSTA", "INSTAGRAM LIMIT REACHED")
+                return
+            }
+            // Count time reliably (1.5s rounded to 2s every ~2 ticks -> add 1s per 1.5s or 2s)
+            store.addInstaUsedSec(2)
+            return
+        }
+
+        if (isBlocked) {
+            if (store.isHardcoreActive()) {
+                kickViaUsageEngine(pkg, null, "HARDCORE MODE ACTIVE")
+            } else if (!store.isAppTempUnlocked(pkg)) {
+                kickViaUsageEngine(pkg, "UNLOCK", "APP LOCKED BY TRANSFORMATION OS")
+            }
+        }
+    }
+
+    private fun kickViaUsageEngine(pkg: String, gateMode: String?, toastMsg: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastUsageKickTs < 1500L) return
+        lastUsageKickTs = now
+        lastUsagePkg = ""
+        VibrationHelper.strongAlert(this)
+        try {
+            if (gateMode != null) {
+                val i = Intent(this, UnlockGateActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    putExtra("mode", gateMode)
+                    putExtra("target_pkg", pkg)
+                }
+                startActivity(i)
+            } else {
+                val home = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(home)
+                handler.post { Toast.makeText(this, "🛡 $toastMsg", Toast.LENGTH_SHORT).show() }
+            }
+        } catch (_: Exception) {}
     }
 
     override fun onCreate() {
@@ -72,6 +188,7 @@ class TransformForegroundService : Service() {
             startForeground(NOTIF_ID, notif)
         }
         handler.post(ticker)
+        handler.postDelayed(usageEnforcer, 1500L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -92,6 +209,7 @@ class TransformForegroundService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        handler.removeCallbacks(usageEnforcer)
         removeFloatingPill()
         super.onDestroy()
     }

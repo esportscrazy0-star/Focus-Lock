@@ -827,18 +827,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .setNegativeButton("Cancel", null).show()
     }
 
+    private fun hasUsageStatsPermission(): Boolean {
+        return try {
+            val appOps = getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            val mode = appOps.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName)
+            mode == android.app.AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) { false }
+    }
+
     private fun showPermissionsWizard() {
         val acc = isAccessibilityOn()
         val ov = Settings.canDrawOverlays(this)
         val bat = isBatteryUnrestricted()
         val adm = dpm.isAdminActive(adminComponent)
+        val usg = hasUsageStatsPermission()
         val items = arrayOf(
             "${if (acc) "✅" else "❌"} 1. Accessibility Service (App/Insta/Porn Blocker)",
             "${if (ov) "✅" else "❌"} 2. Display Over Other Apps (Full-Screen Pop-ups)",
             "${if (bat) "✅" else "❌"} 3. Battery Unrestricted (Prevents Phone Killing Alerts)",
-            "${if (adm) "✅" else "❌"} 4. Device Admin (Anti-Uninstall Protection)"
+            "${if (adm) "✅" else "❌"} 4. Device Admin (Anti-Uninstall Protection)",
+            "${if (usg) "✅" else "❌"} 5. Usage Data Access (Backup Lock Engine — Samsung Fix)"
         )
-        AlertDialog.Builder(this).setTitle("4-Check Shield & Pop-Up Setup").setItems(items) { _, w ->
+        AlertDialog.Builder(this).setTitle("5-Check Shield & Pop-Up Setup").setItems(items) { _, w ->
             when (w) {
                 0 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 1 -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -849,6 +859,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
                     putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Protects Transformation OS during your 6-Month Challenge.")
                 })
+                4 -> startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             }
         }.show()
     }
