@@ -58,6 +58,20 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tabRemind: ScrollView
     private lateinit var tabMind: ScrollView
     private lateinit var tabVoice: LinearLayout
+    private lateinit var tabGym: ScrollView
+    private lateinit var tvAstagCount: TextView
+    private lateinit var pbAstag: ProgressBar
+    private lateinit var tvVideoTargetSummary: TextView
+    private lateinit var tvDreamTimesSummary: TextView
+    private lateinit var tvGymWeightStatus: TextView
+    private lateinit var tvGymWorkoutTitle: TextView
+    private lateinit var gymExercisesContainer: LinearLayout
+    private lateinit var tvGymProtein: TextView
+    private lateinit var pbGymProtein: ProgressBar
+    private lateinit var gymDietContainer: LinearLayout
+    private lateinit var etGymCoachInput: EditText
+    private lateinit var tvGymCoachReply: TextView
+    private var selectedGymDay: String = "MON" 
     private lateinit var navButtons: List<Button>
 
     // Header

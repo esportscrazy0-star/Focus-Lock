@@ -689,7 +689,7 @@ class TransformStore(context: Context) {
     fun setDreamPopupsEnabled(v: Boolean) = prefs.edit().putBoolean("dream_popups_enabled", v).apply()
     fun getDreamPopupTimes(): List<String> {
         val raw = prefs.getString("dream_popup_times", "09:30,13:30,17:30,21:30") ?: "09:30,13:30,17:30,21:30"
-        val parts = raw.split(",").map { it.trim() }.filter { it.matches(Regex("^\d{2}:\d{2}$")) }
+        val parts = raw.split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
         return if (parts.size == 4) parts else listOf("09:30", "13:30", "17:30", "21:30")
     }
     fun setDreamPopupTimes(times: List<String>) {
