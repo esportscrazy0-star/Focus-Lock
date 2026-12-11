@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "3.1-AllTimeHUD"
+        versionCode = 7
+        versionName = "3.4-MindJournalPro"
     }
 
     buildTypes {

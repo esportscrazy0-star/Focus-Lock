@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tvWaterSchedInfo: TextView
     private lateinit var tvTargetGlassCount: TextView
     private lateinit var tvMindAiFeedback: TextView
+    private lateinit var btnViewJournalHistory: Button
     private lateinit var tvMediaCount: TextView
     private lateinit var rvReminders: RecyclerView
     private lateinit var reminderAdapter: MediaReminderAdapter
@@ -248,6 +249,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvWaterSchedInfo = findViewById(R.id.tvWaterSchedInfo)
         tvTargetGlassCount = findViewById(R.id.tvTargetGlassCount)
         tvMindAiFeedback = findViewById(R.id.tvMindAiFeedback)
+        btnViewJournalHistory = findViewById(R.id.btnViewJournalHistory)
         tvMediaCount = findViewById(R.id.tvMediaCount)
         rvReminders = findViewById(R.id.rvReminders)
 
@@ -420,14 +422,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         findViewById<Button>(R.id.btnAddMistake).setOnClickListener { showAddMistakeDialog() }
         findViewById<Button>(R.id.btnAiAnalyzeMind).setOnClickListener {
-            store.setTodayWorkLog(etWorkLog.text.toString().trim())
+            val rawText = etWorkLog.text.toString().trim()
+            store.setTodayWorkLog(rawText)
             tvMindAiFeedback.visibility = View.VISIBLE
-            tvMindAiFeedback.text = "🤖 Gemini AI analyzing your day..."
+            tvMindAiFeedback.text = "✨ Gemini summarizing & saving today's journal..."
             Thread {
-                val fb = AiGatekeeperEngine.analyzeMindJournal(store.getTodayWorkLog(), store.formatTodayMistakes(), store)
-                runOnUiThread { tvMindAiFeedback.text = "🤖 $fb" }
+                val (ok, summary) = AiGatekeeperEngine.summarizeFullDayJournal(rawText, store.formatTodayMistakes(), store)
+                if (ok) {
+                    store.saveDailyJournalEntry(store.todayKey(), rawText, summary)
+                }
+                runOnUiThread {
+                    tvMindAiFeedback.text = if (ok) "✨ TODAY'S SUMMARY (SAVED):
+$summary" else "❌ $summary"
+                    if (ok) {
+                        VibrationHelper.success(this)
+                        Toast.makeText(this, "✅ Summary saved for ${store.todayKey()}!", Toast.LENGTH_SHORT).show()
+                        refreshUI()
+                    }
+                }
             }.start()
         }
+        btnViewJournalHistory.setOnClickListener { showJournalHistoryDialog() }
         findViewById<Button>(R.id.btnAddWeakness).setOnClickListener { showAddWeaknessDialog() }
         findViewById<Button>(R.id.btnUpdateWeakness).setOnClickListener { showUpdateWeaknessDialog() }
 
@@ -721,6 +736,41 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun showJournalHistoryDialog() {
+        val dates = store.getAllJournalDatesDesc()
+        if (dates.isEmpty()) {
+            Toast.makeText(this, "Abhi tak koi daily journal save nahi hua hai.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = dates.map { d ->
+            val e = store.getJournalEntry(d)
+            val dn = e?.optInt("day_num", 1) ?: 1
+            val hasSum = !(e?.optString("summary", "").isNullOrBlank())
+            "📅 $d (Day $dn) ${if (hasSum) "✨ Summary" else "📝 Raw"}"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("Saved Daily Journals (${dates.size})")
+            .setItems(labels) { _, idx ->
+                val d = dates[idx]
+                val e = store.getJournalEntry(d)
+                val logTxt = e?.optString("log", "")?.ifBlank { "(No raw text)" } ?: ""
+                val sumTxt = e?.optString("summary", "")?.ifBlank { "(Not summarized yet)" } ?: ""
+                AlertDialog.Builder(this)
+                    .setTitle("📅 $d — Day ${e?.optInt("day_num", 1) ?: 1}")
+                    .setMessage("✨ GEMINI SUMMARY:
+$sumTxt
+
+──────────────
+📝 FULL DAY LOG:
+$logTxt")
+                    .setPositiveButton("Close", null)
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun showApiAndSettingsDialog() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
         val tv1 = TextView(this).apply { text = "Gemini API Key (AI Gatekeeper & Durbolota Fix):" }
@@ -906,6 +956,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvYesterdayMistakes.text = ym
         tvTodayMistakes.text = store.formatTodayMistakes()
         tvWeaknesses.text = store.formatWeaknesses()
+        val savedSum = store.getTodayJournalSummary()
+        if (savedSum.isNotBlank()) {
+            tvMindAiFeedback.visibility = View.VISIBLE
+            tvMindAiFeedback.text = "✨ TODAY'S SUMMARY (SAVED):
+$savedSum"
+        }
+        val jCount = store.getAllJournalDatesDesc().size
+        btnViewJournalHistory.text = "📅 View Saved Daily Journals ($jCount days)" 
 
         // Tab 5: Voice Vault
         val secs = store.getVoiceSections()

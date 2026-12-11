@@ -14,6 +14,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -52,7 +53,44 @@ class TransformAccessibilityService : AccessibilityService() {
         "com.coloros.safecenter", "com.oplus.safecenter"
     )
 
-    // 2-Second Reliable Watchdog: uses BOTH rootInActiveWindow AND lastForegroundPkg so Instagram time ALWAYS counts!
+    private fun isIgnoredPkg(pkg: String?): Boolean {
+        if (pkg.isNullOrBlank()) return true
+        return pkg == packageName || pkg == "com.android.systemui" || pkg.contains("inputmethod") || pkg.contains("honeyboard")
+    }
+
+    /**
+     * Finds the true foreground application package, ignoring our own Floating Top Pill overlay
+     * and SystemUI/Keyboard windows (critical on Samsung OneUI & Android 13/14).
+     */
+    private fun detectForegroundAppPkg(eventPkg: String? = null): String {
+        try {
+            val winList = windows
+            if (!winList.isNullOrEmpty()) {
+                // First pass: active TYPE_APPLICATION window (most accurate on Samsung/OneUI)
+                for (w in winList) {
+                    if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION && w.isActive) {
+                        val p = w.root?.packageName?.toString()
+                        if (!isIgnoredPkg(p)) return p!!
+                    }
+                }
+                // Second pass: any non-ignored TYPE_APPLICATION window
+                for (w in winList) {
+                    if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                        val p = w.root?.packageName?.toString()
+                        if (!isIgnoredPkg(p)) return p!!
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        val rootPkg = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
+        if (!isIgnoredPkg(rootPkg)) return rootPkg!!
+        if (!isIgnoredPkg(eventPkg)) return eventPkg!!
+        if (!isIgnoredPkg(lastForegroundPkg)) return lastForegroundPkg
+        return ""
+    }
+
+    // 2-Second Reliable Watchdog: tracks Instagram seconds & enforces lock even if overlay is active!
     private val watchdog = object : Runnable {
         override fun run() {
             try {
@@ -60,15 +98,10 @@ class TransformAccessibilityService : AccessibilityService() {
                     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                     val screenOn = pm?.isInteractive ?: true
                     if (screenOn) {
-                        val rootPkg = rootInActiveWindow?.packageName?.toString()
-                        val activePkg = when {
-                            !rootPkg.isNullOrBlank() && rootPkg != "com.android.systemui" && !rootPkg.contains("inputmethod") -> rootPkg
-                            lastForegroundPkg.isNotBlank() -> lastForegroundPkg
-                            else -> ""
-                        }
-                        if (activePkg.isNotBlank() && activePkg != packageName) {
+                        val activePkg = detectForegroundAppPkg()
+                        if (activePkg.isNotBlank()) {
+                            lastForegroundPkg = activePkg
                             if (store.isInstagramPkg(activePkg)) {
-                                // Count time whenever Instagram is open after 1:00 PM (and not in emergency unlock)
                                 if (!store.isHardcoreActive() && !store.isInstaLockedBefore1PM() && !store.isInstaLimitReached()) {
                                     store.addInstaUsedSec(2)
                                 }
@@ -99,20 +132,12 @@ class TransformAccessibilityService : AccessibilityService() {
         if (event == null) return
         if (!::store.isInitialized) store = TransformStore(this)
         val evPkg = event.packageName?.toString()
-        val rootPkg = rootInActiveWindow?.packageName?.toString()
-
-        if (!evPkg.isNullOrBlank() && evPkg != "com.android.systemui" && !evPkg.contains("inputmethod")) {
-            lastForegroundPkg = evPkg
-        } else if (!rootPkg.isNullOrBlank() && rootPkg != "com.android.systemui" && !rootPkg.contains("inputmethod")) {
-            lastForegroundPkg = rootPkg
+        if (!isIgnoredPkg(evPkg)) {
+            lastForegroundPkg = evPkg!!
         }
 
-        val pkg = when {
-            !rootPkg.isNullOrBlank() && rootPkg != "com.android.systemui" && !rootPkg.contains("inputmethod") -> rootPkg
-            !evPkg.isNullOrBlank() && evPkg != "com.android.systemui" && !evPkg.contains("inputmethod") -> evPkg
-            else -> return
-        }
-        if (pkg == packageName) return
+        val pkg = detectForegroundAppPkg(evPkg)
+        if (pkg.isBlank()) return
         enforcePackage(pkg)
     }
 
@@ -149,7 +174,6 @@ class TransformAccessibilityService : AccessibilityService() {
                 return
             }
             if (store.isInstaEmergencyUnlocked()) {
-                // Allowed for short 5-min AI-approved emergency
                 return
             }
             if (store.isInstaLockedBefore1PM()) {
@@ -189,7 +213,8 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun triggerShield(pkg: String, title: String, subtitle: String, gateMode: String?) {
         val now = System.currentTimeMillis()
-        if (now - lastKickTs < 1200L) return
+        if (now - lastKickTs < 900L) return
+        lastForegroundPkg = ""
         lastKickTs = now
 
         VibrationHelper.strongAlert(this)

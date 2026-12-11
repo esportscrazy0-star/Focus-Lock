@@ -396,7 +396,10 @@ class TransformStore(context: Context) {
         val s = getBlockedApps().toMutableSet(); s.remove(pkg)
         prefs.edit().putStringSet("blocked_apps", s).apply()
     }
-    fun isInstagramPkg(pkg: String): Boolean = INSTAGRAM_PKGS.contains(pkg)
+    fun isInstagramPkg(pkg: String): Boolean {
+        val p = pkg.lowercase(Locale.US)
+        return INSTAGRAM_PKGS.contains(p) || p.contains("instagram") || p.contains("instander") || p.contains("honista") || p.contains("aeroinsta")
+    }
 
     fun getAppTempUnlockUntil(pkg: String): Long = prefs.getLong("unlock_until_$pkg", 0L)
     fun setAppTempUnlockUntil(pkg: String, ts: Long) = prefs.edit().putLong("unlock_until_$pkg", ts).apply()
@@ -474,7 +477,37 @@ class TransformStore(context: Context) {
 
     // ── Daily Work, Mistake (Zero-Repeat) & Weakness (Durbolota) Journal ────
     fun getTodayWorkLog(): String { ensureInitializedAndRollover(); return prefs.getString("today_work_log", "") ?: "" }
-    fun setTodayWorkLog(txt: String) { ensureInitializedAndRollover(); prefs.edit().putString("today_work_log", txt).apply() }
+    fun setTodayWorkLog(txt: String) {
+        ensureInitializedAndRollover()
+        prefs.edit().putString("today_work_log", txt).apply()
+        saveDailyJournalEntry(todayKey(), txt, getTodayJournalSummary())
+    }
+    fun getTodayJournalSummary(): String {
+        ensureInitializedAndRollover()
+        return getJournalEntry(todayKey())?.optString("summary", "") ?: ""
+    }
+    fun saveDailyJournalEntry(dateKey: String, rawLog: String, summary: String) {
+        val obj = try { JSONObject(prefs.getString("journal_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val entry = JSONObject().apply {
+            put("date", dateKey)
+            put("day_num", getChallengeDay())
+            put("log", rawLog.trim())
+            put("summary", summary.trim())
+        }
+        obj.put(dateKey, entry)
+        prefs.edit().putString("journal_history_json", obj.toString()).apply()
+    }
+    fun getJournalEntry(dateKey: String): JSONObject? {
+        val obj = try { JSONObject(prefs.getString("journal_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        return obj.optJSONObject(dateKey)
+    }
+    fun getAllJournalDatesDesc(): List<String> {
+        val obj = try { JSONObject(prefs.getString("journal_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        val list = mutableListOf<String>()
+        val keys = obj.keys()
+        while (keys.hasNext()) list.add(keys.next())
+        return list.sortedDescending()
+    }
 
     fun getYesterdayMistakes(): JSONArray { ensureInitializedAndRollover(); return try { JSONArray(prefs.getString("yesterday_mistakes_json", "[]")) } catch (_: Exception) { JSONArray() } }
     fun getTodayMistakes(): JSONArray { ensureInitializedAndRollover(); return try { JSONArray(prefs.getString("today_mistakes_json", "[]")) } catch (_: Exception) { JSONArray() } }

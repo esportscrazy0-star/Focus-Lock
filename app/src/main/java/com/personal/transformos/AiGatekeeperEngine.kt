@@ -7,6 +7,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 object AiGatekeeperEngine {
 
@@ -24,23 +25,44 @@ object AiGatekeeperEngine {
     )
 
     private fun callGeminiDetailed(apiKey: String, sys: String, prompt: String, maxTokens: Int = 260): Pair<String?, String> {
-        val cleanKey = apiKey.trim()
+        val cleanKey = apiKey.trim().replace("\n", "").replace(" ", "")
         if (cleanKey.isBlank()) return null to "No Gemini API key set"
+
+        val encKey = URLEncoder.encode(cleanKey, "UTF-8")
+        val models = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+        val endpoints = mutableListOf<Pair<String, String>>()
+
+        // Support both new AQ. keys (AI Studio / Vertex Express) and standard AIza keys
+        if (cleanKey.startsWith("AQ.")) {
+            for (m in models) {
+                endpoints.add("https://aiplatform.googleapis.com/v1/publishers/google/models/$m:generateContent?key=$encKey" to "$m (Vertex)")
+                endpoints.add("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent" to "$m (GL-Hdr)")
+            }
+        } else {
+            for (m in models) {
+                endpoints.add("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent?key=$encKey" to m)
+                endpoints.add("https://aiplatform.googleapis.com/v1/publishers/google/models/$m:generateContent?key=$encKey" to "$m (Vertex)")
+            }
+        }
+
         var lastErr = "Connection failed"
-        for (model in listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")) {
+        for ((urlStr, label) in endpoints) {
             var conn: HttpURLConnection? = null
             try {
-                val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey")
+                val url = URL(urlStr)
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 9000
                     readTimeout = 15000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    setRequestProperty("x-goog-api-key", cleanKey)
                 }
                 val body = JSONObject().apply {
                     put("contents", JSONArray().put(
-                        JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "$sys\n\n$prompt")))
+                        JSONObject()
+                            .put("role", "user")
+                            .put("parts", JSONArray().put(JSONObject().put("text", "$sys\n\n$prompt")))
                     ))
                     put("generationConfig", JSONObject().put("temperature", 0.35).put("maxOutputTokens", maxTokens))
                 }
@@ -50,12 +72,15 @@ object AiGatekeeperEngine {
                     val txt = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
                     val ans = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
                         .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
-                    return ans to "OK ($model)"
+                    return ans to "OK ($label)"
                 } else {
-                    lastErr = "HTTP $code ($model)"
+                    val errBody = try {
+                        conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(120) ?: ""
+                    } catch (_: Exception) { "" }
+                    lastErr = "HTTP $code ($label) $errBody".trim()
                 }
             } catch (e: Exception) {
-                lastErr = e.message ?: "Network error"
+                lastErr = "${e.message ?: "Network error"} ($label)"
             } finally {
                 conn?.disconnect()
             }
@@ -135,5 +160,23 @@ object AiGatekeeperEngine {
             260
         )
         return raw ?: "Gemini API key add koro Settings (⚙)-e live AI analysis-er jonno. ($err)"
+    }
+
+    fun summarizeFullDayJournal(fullDayText: String, todayMistakes: String, store: TransformStore): Pair<Boolean, String> {
+        val clean = fullDayText.trim()
+        if (clean.length < 10) return false to "Pehle aaj ke din ke baare mein thoda likho (min 10 chars)."
+        val sys = """
+            You are the user's personal 6-Month Transformation Coach.
+            Summarize the user's full-day diary cleanly in simple Hinglish/Banglish (max 5 crisp bullet points):
+            • Main Highlights (aaj kya hua)
+            • Wins (kya acha kiya)
+            • Flaw / Time Waste (kahan sudharna hai)
+            • Tomorrow's #1 Focus
+            Be honest, direct, and grounded.
+        """.trimIndent()
+        val prompt = "DAY: ${store.getChallengeDay()}/180\nDATE: ${store.todayKey()}\nDAILY PROGRESS: ${store.getDailyProgressPct()}%\nFULL DAY LOG:\n$clean\nMISTAKES:\n$todayMistakes"
+        val (raw, err) = callGeminiDetailed(store.getGeminiKey(), sys, prompt, 320)
+        return if (raw != null) true to raw
+        else false to "Gemini API error: $err (Settings ⚙ mein key check karo)"
     }
 }
