@@ -707,6 +707,23 @@ class TransformStore(context: Context) {
     fun getCurrentWeightKg(): Float = prefs.getFloat("gym_weight_kg", 45.0f)
     fun setCurrentWeightKg(kg: Float) = prefs.edit().putFloat("gym_weight_kg", kg.coerceIn(30f, 120f)).apply()
 
+    // Dedicated Gym Days Completed Tracker (Target: 130 workout days in 6 months = 5 days/week)
+    fun getGymCompletedDates(): MutableSet<String> {
+        return (prefs.getStringSet("gym_completed_dates", emptySet()) ?: emptySet()).toMutableSet()
+    }
+    fun isTodayGymCompleted(): Boolean = getGymCompletedDates().contains(todayKey())
+    fun setTodayGymCompleted(done: Boolean) {
+        val set = getGymCompletedDates()
+        if (done) set.add(todayKey()) else set.remove(todayKey())
+        prefs.edit().putStringSet("gym_completed_dates", set).apply()
+    }
+    fun getTotalGymDaysDone(): Int = getGymCompletedDates().size
+    fun getGymConsistencyPct(): Int = ((getTotalGymDaysDone() * 100) / 130).coerceIn(0, 100)
+    fun getWeightProgressPct(): Int {
+        val cur = getCurrentWeightKg()
+        return (((cur - 45.0f) / (53.0f - 45.0f)) * 100f).toInt().coerceIn(0, 100)
+    }
+
     fun getGymCheckedSet(dayTag: String): MutableSet<String> {
         ensureInitializedAndRollover()
         val key = "gym_done_${todayKey()}_$dayTag"

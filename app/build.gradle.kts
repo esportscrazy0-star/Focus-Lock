@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "3.8-GymTabFix"
+        versionCode = 12
+        versionName = "3.9-GymProgressFix"
     }
 
     buildTypes {

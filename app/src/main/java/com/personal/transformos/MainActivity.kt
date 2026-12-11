@@ -55,7 +55,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     // 5 Main Tabs
     private lateinit var tabHome: ScrollView
     private lateinit var tabShield: LinearLayout
-    private lateinit var tabRemind: ScrollView
+    private lateinit var tabRemind: androidx.core.widget.NestedScrollView
     private lateinit var tabMind: ScrollView
     private lateinit var tabVoice: LinearLayout
     private lateinit var tabGym: ScrollView
@@ -64,6 +64,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tvVideoTargetSummary: TextView
     private lateinit var tvDreamTimesSummary: TextView
     private lateinit var tvGymWeightStatus: TextView
+    private lateinit var tvGymDaysProgress: TextView
+    private lateinit var pbGymDays: ProgressBar
+    private lateinit var btnMarkGymDone: Button
+    private lateinit var tvGymWeightPct: TextView
+    private lateinit var pbGymWeight: ProgressBar
+    private lateinit var tvTodayWorkoutPct: TextView
+    private lateinit var pbTodayWorkout: ProgressBar
     private lateinit var tvGymWorkoutTitle: TextView
     private lateinit var gymExercisesContainer: LinearLayout
     private lateinit var tvGymProtein: TextView
@@ -231,6 +238,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvVideoTargetSummary = findViewById(R.id.tvVideoTargetSummary)
         tvDreamTimesSummary = findViewById(R.id.tvDreamTimesSummary)
         tvGymWeightStatus = findViewById(R.id.tvGymWeightStatus)
+        tvGymDaysProgress = findViewById(R.id.tvGymDaysProgress)
+        pbGymDays = findViewById(R.id.pbGymDays)
+        btnMarkGymDone = findViewById(R.id.btnMarkGymDone)
+        tvGymWeightPct = findViewById(R.id.tvGymWeightPct)
+        pbGymWeight = findViewById(R.id.pbGymWeight)
+        tvTodayWorkoutPct = findViewById(R.id.tvTodayWorkoutPct)
+        pbTodayWorkout = findViewById(R.id.pbTodayWorkout)
         tvGymWorkoutTitle = findViewById(R.id.tvGymWorkoutTitle)
         gymExercisesContainer = findViewById(R.id.gymExercisesContainer)
         tvGymProtein = findViewById(R.id.tvGymProtein)
@@ -504,6 +518,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<Button>(R.id.btnDayFri).setOnClickListener { selectedGymDay = "FRI"; renderGymTab() }
         findViewById<Button>(R.id.btnDaySat).setOnClickListener { selectedGymDay = "SAT"; renderGymTab() }
         findViewById<Button>(R.id.btnDaySun).setOnClickListener { selectedGymDay = "SUN"; renderGymTab() }
+
+        btnMarkGymDone.setOnClickListener {
+            val next = !store.isTodayGymCompleted()
+            store.setTodayGymCompleted(next)
+            if (next) VibrationHelper.success(this) else VibrationHelper.tap(this)
+            renderGymTab()
+        }
 
         findViewById<Button>(R.id.btnLogWeight).setOnClickListener {
             val et = EditText(this).apply {
@@ -868,7 +889,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun renderGymTab() {
-        tvGymWeightStatus.text = "Current: ${String.format(Locale.US, "%.1f", store.getCurrentWeightKg())} kg  →  Goal: 52–55 kg (Day ${store.getChallengeDay()}/180)"
+        tvGymWeightStatus.text = "Current: ${String.format(Locale.US, "%.1f", store.getCurrentWeightKg())} kg  →  Goal: 52–55 kg"
+        val gDays = store.getTotalGymDaysDone()
+        val gPct = store.getGymConsistencyPct()
+        tvGymDaysProgress.text = "🔥 Gym Days Done: $gDays / 130 ($gPct%)"
+        pbGymDays.progress = gPct
+        val todayDone = store.isTodayGymCompleted()
+        btnMarkGymDone.text = if (todayDone) "✅ Today Done" else "✓ Mark Gym Done"
+        val wPct = store.getWeightProgressPct()
+        tvGymWeightPct.text = "⚖️ Weight Gain Progress (45 → 53 kg): $wPct%"
+        pbGymWeight.progress = wPct
 
         val workouts: Map<String, Pair<String, List<Pair<String, String>>>> = mapOf(
             "MON" to ("MONDAY: Push (Chest, Shoulders, Triceps)" to listOf(
@@ -940,10 +970,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 setOnClickListener {
                     store.toggleGymExercise(selectedGymDay, exId)
                     VibrationHelper.tap(this@MainActivity)
+                    val checkedCnt = store.getGymCheckedSet(selectedGymDay).size
+                    if (checkedCnt >= 3 && !store.isTodayGymCompleted()) {
+                        store.setTodayGymCompleted(true)
+                    }
+                    renderGymTab()
                 }
             }
             gymExercisesContainer.addView(cb)
         }
+
+        val exTotal = exList.size.coerceAtLeast(1)
+        val exDone = doneSet.size.coerceAtMost(exTotal)
+        val exPct = (exDone * 100) / exTotal
+        tvTodayWorkoutPct.text = "Today's Workout ($selectedGymDay): $exDone / $exTotal Exercises ($exPct%)"
+        pbTodayWorkout.progress = exPct
 
         // Diet & Protein Checklist
         val meals = listOf(
