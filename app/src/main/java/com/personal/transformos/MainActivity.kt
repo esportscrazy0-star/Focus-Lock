@@ -432,8 +432,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     store.saveDailyJournalEntry(store.todayKey(), rawText, summary)
                 }
                 runOnUiThread {
-                    tvMindAiFeedback.text = if (ok) "✨ TODAY'S SUMMARY (SAVED):
-$summary" else "❌ $summary"
+                    tvMindAiFeedback.text = if (ok) "✨ TODAY'S SUMMARY (SAVED):\n$summary" else "❌ $summary"
                     if (ok) {
                         VibrationHelper.success(this)
                         Toast.makeText(this, "✅ Summary saved for ${store.todayKey()}!", Toast.LENGTH_SHORT).show()
@@ -758,12 +757,7 @@ $summary" else "❌ $summary"
                 val sumTxt = e?.optString("summary", "")?.ifBlank { "(Not summarized yet)" } ?: ""
                 AlertDialog.Builder(this)
                     .setTitle("📅 $d — Day ${e?.optInt("day_num", 1) ?: 1}")
-                    .setMessage("✨ GEMINI SUMMARY:
-$sumTxt
-
-──────────────
-📝 FULL DAY LOG:
-$logTxt")
+                    .setMessage("✨ GEMINI SUMMARY:\n$sumTxt\n\n──────────────\n📝 FULL DAY LOG:\n$logTxt")
                     .setPositiveButton("Close", null)
                     .show()
             }
@@ -959,8 +953,7 @@ $logTxt")
         val savedSum = store.getTodayJournalSummary()
         if (savedSum.isNotBlank()) {
             tvMindAiFeedback.visibility = View.VISIBLE
-            tvMindAiFeedback.text = "✨ TODAY'S SUMMARY (SAVED):
-$savedSum"
+            tvMindAiFeedback.text = "✨ TODAY'S SUMMARY (SAVED):\n$savedSum"
         }
         val jCount = store.getAllJournalDatesDesc().size
         btnViewJournalHistory.text = "📅 View Saved Daily Journals ($jCount days)" 
