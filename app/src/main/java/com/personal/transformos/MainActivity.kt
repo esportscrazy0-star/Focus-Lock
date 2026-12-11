@@ -243,7 +243,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             findViewById(R.id.btnNavShield),
             findViewById(R.id.btnNavRemind),
             findViewById(R.id.btnNavMind),
-            findViewById(R.id.btnNavVoice)
+            findViewById(R.id.btnNavVoice),
+            findViewById(R.id.btnNavGym)
         )
 
         ringView = findViewById(R.id.ringView)
