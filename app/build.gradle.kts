@@ -11,13 +11,26 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 20
-        versionName = "4.7-ApiFixed"
+        versionCode = 21
+        versionName = "4.8-FixedSign"
+    }
+
+    signingConfigs {
+        create("fixedDebug") {
+            storeFile = file("transformos-fixed.jks")
+            storePassword = "TransformOS2026"
+            keyAlias = "transformos"
+            keyPassword = "TransformOS2026"
+        }
     }
 
     buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("fixedDebug")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("fixedDebug")
         }
     }
     compileOptions {
