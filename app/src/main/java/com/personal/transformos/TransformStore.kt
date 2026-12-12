@@ -823,8 +823,12 @@ class TransformStore(context: Context) {
         return next
     }
 
+    fun startHardcoreMode(minutes: Int) {
+        setHardcoreUntil(System.currentTimeMillis() + minutes * 60_000L)
+    }
+
     fun stopHardcoreMode() {
-        prefs.edit().putLong("hardcore_until_ts", 0L).apply()
+        setHardcoreUntil(0L)
     }
 
     fun getPrefs(): SharedPreferences = prefs
