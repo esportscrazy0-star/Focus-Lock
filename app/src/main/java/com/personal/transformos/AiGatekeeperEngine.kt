@@ -33,6 +33,8 @@ object AiGatekeeperEngine {
                 readTimeout = 15000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "curl/8.5.0")
                 setRequestProperty("Authorization", "Bearer $apiKey")
             }
             val msgs = JSONArray()
@@ -65,20 +67,26 @@ object AiGatekeeperEngine {
         val cleanKey = apiKey.trim().replace("\n", "").replace(" ", "")
         if (cleanKey.isBlank()) return null to "No API key set (Settings ⚙ mein paste karo)"
 
-        // Auto-detect Groq (gsk_), OpenRouter (sk-or-), or OpenAI (sk-) keys!
+        // Auto-detect Groq (gsk_), OpenRouter (sk-or-), or OpenAI (sk-) keys — NEVER fall through to Gemini!
         if (cleanKey.startsWith("gsk_")) {
-            for (m in listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")) {
+            var lastGroqErr = "Groq connection failed"
+            for (m in listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it")) {
                 val res = callOpenAiCompatible("https://api.groq.com/openai/v1/chat/completions", cleanKey, m, sys, prompt, maxTokens)
                 if (res.first != null) return res
+                lastGroqErr = res.second
             }
+            return null to "Groq Error: $lastGroqErr"
         } else if (cleanKey.startsWith("sk-or-")) {
+            var lastOrErr = "OpenRouter connection failed"
             for (m in listOf("google/gemini-2.0-flash-001", "meta-llama/llama-3.3-70b-instruct:free")) {
                 val res = callOpenAiCompatible("https://openrouter.ai/api/v1/chat/completions", cleanKey, m, sys, prompt, maxTokens)
                 if (res.first != null) return res
+                lastOrErr = res.second
             }
+            return null to "OpenRouter Error: $lastOrErr"
         } else if (cleanKey.startsWith("sk-")) {
             val res = callOpenAiCompatible("https://api.openai.com/v1/chat/completions", cleanKey, "gpt-4o-mini", sys, prompt, maxTokens)
-            if (res.first != null) return res
+            return if (res.first != null) res else (null to "OpenAI Error: ${res.second}")
         }
 
         // Universal Gemini (supports AIza..., AQ..., Vertex Express, v1beta & v1, all Flash models)
