@@ -134,7 +134,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tvYesterdayMistakes: TextView
     private lateinit var etWorkLog: EditText
     private lateinit var tvTodayMistakes: TextView
-    private lateinit var tvWeaknesses: TextView
 
     // TAB 5: VOICE (Text-to-Voice Section Vault 1, 2, 3, 4...)
     private lateinit var tvVoiceVaultSub: TextView
@@ -305,7 +304,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvYesterdayMistakes = findViewById(R.id.tvYesterdayMistakes)
         etWorkLog = findViewById(R.id.etWorkLog)
         tvTodayMistakes = findViewById(R.id.tvTodayMistakes)
-        tvWeaknesses = findViewById(R.id.tvWeaknesses)
 
         tvVoiceVaultSub = findViewById(R.id.tvVoiceVaultSub)
         rvVoiceSections = findViewById(R.id.rvVoiceSections)
@@ -595,8 +593,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             }.start()
         }
-        findViewById<Button>(R.id.btnAddWeakness).setOnClickListener { showAddWeaknessDialog() }
-        findViewById<Button>(R.id.btnUpdateWeakness).setOnClickListener { showUpdateWeaknessDialog() }
 
         // ── TAB 5: VOICE (Text-to-Voice Vault 1, 2, 3, 4...) ─────────────────
         findViewById<Button>(R.id.btnAddVoiceSection).setOnClickListener { showAddVoiceSectionDialog() }
@@ -1097,7 +1093,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun showApiAndSettingsDialog() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
-        val tv1 = TextView(this).apply { text = "Gemini API Key (AI Gatekeeper & Durbolota Fix):" }
+        val tv1 = TextView(this).apply { text = "AI API Key (Gemini / Groq / OpenRouter):" }
         val etGem = EditText(this).apply { setText(store.getGeminiKey()); hint = "AIzaSy..." }
         val tv2 = TextView(this).apply { text = "\nElevenLabs Free API Key (For Voice Vault MP3):" }
         val etElKey = EditText(this).apply { setText(store.getElevenLabsKey()); hint = "sk_..." }
@@ -1301,7 +1297,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         boxYesterdayMistakes.visibility = if (ym.isNotEmpty()) View.VISIBLE else View.GONE
         tvYesterdayMistakes.text = ym
         tvTodayMistakes.text = store.formatTodayMistakes()
-        tvWeaknesses.text = store.formatWeaknesses()
         val savedSum = store.getTodayJournalSummary()
         if (savedSum.isNotBlank()) {
             tvMindAiFeedback.visibility = View.VISIBLE

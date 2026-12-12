@@ -271,15 +271,6 @@
                     <Button android:id="@+id/btnViewJournalHistory" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_surface" android:text="📅 View Saved Daily Journals (0 days)" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- Durbolota (Weakness) Eliminator -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:layout_marginBottom="16dp" android:padding="15dp" android:background="@drawable/bg_card_purple">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🎯 Durbolota Eliminator (Find → Accept → 7-Day Shesh)" android:textColor="#DDD6FE" android:textSize="14sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/tvWeaknesses" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="#F5F3FF" android:textSize="13sp" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="12dp">
-                        <Button android:id="@+id/btnAddWeakness" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:background="@drawable/bg_btn_purple" android:text="+ Accept Durbolota" android:textAllCaps="false" android:textColor="#FFFFFF" android:textStyle="bold" />
-                        <Button android:id="@+id/btnUpdateWeakness" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="Update Streak" android:textAllCaps="false" android:textColor="#FFFFFF" />
-                    </LinearLayout>
-                </LinearLayout>
             </LinearLayout>
         </ScrollView>
 

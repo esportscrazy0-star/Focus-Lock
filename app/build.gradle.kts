@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 21
-        versionName = "4.8-FixedSign"
+        versionCode = 22
+        versionName = "4.9-CleanMind"
     }
 
     signingConfigs {

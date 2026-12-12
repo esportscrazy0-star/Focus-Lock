@@ -261,7 +261,7 @@ object AiGatekeeperEngine {
             Summarize the user's full-day diary cleanly in simple Hinglish/Banglish (max 5 crisp bullet points):
             • Main Highlights (aaj kya hua)
             • Wins (kya acha kiya)
-            • Flaw / Time Waste (kahan sudharna hai)
+            • Durbolota / Time Waste & Direct Fix (kahan weak pade aur kal kaise rokna hai)
             • Tomorrow's #1 Focus
             Be honest, direct, and grounded.
         """.trimIndent()
