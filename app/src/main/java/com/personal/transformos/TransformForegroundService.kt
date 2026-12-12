@@ -97,7 +97,7 @@ class TransformForegroundService : Service() {
         return try {
             val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val now = System.currentTimeMillis()
-            val events = usm.queryEvents(now - 10_000L, now)
+            val events = usm.queryEvents(now - 60_000L, now)
             val ev = UsageEvents.Event()
             var latest = ""
             while (events.hasNextEvent()) {
@@ -164,7 +164,7 @@ class TransformForegroundService : Service() {
         try {
             if (gateMode != null) {
                 val i = Intent(this, UnlockGateActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_HISTORY)
                     putExtra("mode", gateMode)
                     putExtra("target_pkg", pkg)
                 }
@@ -229,7 +229,7 @@ class TransformForegroundService : Service() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Realme UI / Recents clear protection: immediately schedule 500ms restart so Floating Pill & Blocker stay alive!
-        scheduleNextDozeAlarm(500L)
+        scheduleNextDozeAlarm(300L)
         super.onTaskRemoved(rootIntent)
     }
 
@@ -365,7 +365,7 @@ class TransformForegroundService : Service() {
     }
 
     private fun fireReliablePopup(intent: Intent, notifId: Int, title: String, body: String) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_HISTORY)
         val pi = PendingIntent.getActivity(this, notifId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val alertNotif = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)

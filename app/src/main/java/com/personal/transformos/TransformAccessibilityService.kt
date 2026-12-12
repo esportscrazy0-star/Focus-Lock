@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -25,14 +26,17 @@ class TransformAccessibilityService : AccessibilityService() {
     private lateinit var store: TransformStore
     private val handler = Handler(Looper.getMainLooper())
     private var lastKickTs = 0L
+    private var lastServiceReviveTs = 0L
     private var overlayView: View? = null
     @Volatile private var lastForegroundPkg: String = ""
 
     private val browserPackages = setOf(
-        "com.android.chrome", "com.brave.browser", "org.mozilla.firefox",
-        "com.microsoft.emmx", "com.opera.browser", "com.opera.mini.native",
-        "com.sec.android.app.sbrowser", "com.duckduckgo.mobile.android",
-        "com.UCMobile.intl", "com.mi.globalbrowser", "com.heytap.browser"
+        "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
+        "com.brave.browser", "org.mozilla.firefox", "com.microsoft.emmx",
+        "com.opera.browser", "com.opera.mini.native", "com.sec.android.app.sbrowser",
+        "com.duckduckgo.mobile.android", "com.UCMobile.intl", "com.mi.globalbrowser",
+        "com.heytap.browser", "com.coloros.browser", "com.oplus.browser",
+        "com.kiwibrowser.browser", "mark.via.gp", "com.yandex.browser"
     )
 
     private val adultKeywords = listOf(
@@ -44,7 +48,9 @@ class TransformAccessibilityService : AccessibilityService() {
         "rule34", "porntrex", "daftsex", "txxx", "vporn", "fuq.com",
         "ixxx", "thumbzilla", "drtuber", "sunporno", "porndoe",
         "watch porn", "free porn", "hd porn", "indian porn", "bengali sex",
-        "mms leak", "nude video", "hot xxx", "sexy video xxx"
+        "mms leak", "nude video", "hot xxx", "sexy video xxx", "bhabhi sex",
+        "xhamster19", "xhamster42", "xnxx2", "xnxx3", "xvideos2", "xvideos3",
+        "porn", "xxx", "hentai"
     )
 
     private val settingsPackages = setOf(
@@ -53,69 +59,84 @@ class TransformAccessibilityService : AccessibilityService() {
         "com.coloros.safecenter", "com.oplus.safecenter"
     )
 
+    private fun isBrowserPkg(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return browserPackages.contains(p) || p.contains("browser") || p.contains("chrome") || p.contains("firefox") || p.contains("opera") || p.contains("brave")
+    }
+
     private fun isIgnoredPkg(pkg: String?): Boolean {
         if (pkg.isNullOrBlank()) return true
-        return pkg == packageName || pkg == "com.android.systemui" || pkg.contains("inputmethod") || pkg.contains("honeyboard")
+        return pkg == packageName || pkg == "com.android.systemui" || pkg.contains("inputmethod") || pkg.contains("honeyboard") || pkg.contains("gboard")
     }
 
     /**
-     * Finds the true foreground application package, ignoring our own Floating Top Pill overlay
-     * and SystemUI/Keyboard windows (critical on Samsung OneUI & Android 13/14).
+     * Returns Pair(packageName, AccessibilityNodeInfo?) for the true foreground application window,
+     * completely ignoring our own Floating Top Pill overlay & keyboards.
      */
-    private fun detectForegroundAppPkg(eventPkg: String? = null): String {
+    private fun detectForegroundAppAndRoot(eventPkg: String? = null): Pair<String, AccessibilityNodeInfo?> {
         try {
             val winList = windows
             if (!winList.isNullOrEmpty()) {
-                // First pass: active TYPE_APPLICATION window (most accurate on Samsung/OneUI)
                 for (w in winList) {
                     if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION && w.isActive) {
-                        val p = w.root?.packageName?.toString()
-                        if (!isIgnoredPkg(p)) return p!!
+                        val r = w.root
+                        val p = r?.packageName?.toString()
+                        if (!isIgnoredPkg(p)) return p!! to r
                     }
                 }
-                // Second pass: any non-ignored TYPE_APPLICATION window
                 for (w in winList) {
                     if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
-                        val p = w.root?.packageName?.toString()
-                        if (!isIgnoredPkg(p)) return p!!
+                        val r = w.root
+                        val p = r?.packageName?.toString()
+                        if (!isIgnoredPkg(p)) return p!! to r
                     }
                 }
             }
         } catch (_: Exception) {}
 
-        val rootPkg = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null }
-        if (!isIgnoredPkg(rootPkg)) return rootPkg!!
-        if (!isIgnoredPkg(eventPkg)) return eventPkg!!
-        if (!isIgnoredPkg(lastForegroundPkg)) return lastForegroundPkg
-        return ""
+        val root = try { rootInActiveWindow } catch (_: Exception) { null }
+        val rootPkg = root?.packageName?.toString()
+        if (!isIgnoredPkg(rootPkg)) return rootPkg!! to root
+        if (!isIgnoredPkg(eventPkg)) return eventPkg!! to null
+        if (!isIgnoredPkg(lastForegroundPkg)) return lastForegroundPkg to null
+        return "" to null
     }
 
-    // 2-Second Reliable Watchdog: tracks Instagram seconds & enforces lock even if overlay is active!
+    private fun ensureForegroundServiceAlive() {
+        val now = System.currentTimeMillis()
+        if (now - lastServiceReviveTs < 15_000L) return
+        lastServiceReviveTs = now
+        try {
+            val i = Intent(this, TransformForegroundService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
+        } catch (_: Exception) {}
+    }
+
+    // 700ms Unkillable Watchdog: enforces Insta/App Lock & Porn Block even if ForegroundService was swiped from Recents!
     private val watchdog = object : Runnable {
         override fun run() {
             try {
                 if (::store.isInitialized) {
                     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                    val screenOn = pm?.isInteractive ?: true
-                    if (screenOn) {
-                        val activePkg = detectForegroundAppPkg()
+                    if (pm?.isInteractive != false) {
+                        val (activePkg, activeRoot) = detectForegroundAppAndRoot()
                         if (activePkg.isNotBlank()) {
                             lastForegroundPkg = activePkg
-                            // Insta time is counted solely by TransformForegroundService wall-clock engine (no double counting)
-                            enforcePackage(activePkg)
+                            enforcePackage(activePkg, activeRoot)
                         }
                     }
                 }
             } catch (_: Exception) {}
-            handler.postDelayed(this, 1000L)
+            handler.postDelayed(this, 700L)
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         store = TransformStore(this)
+        ensureForegroundServiceAlive()
         handler.removeCallbacks(watchdog)
-        handler.postDelayed(watchdog, 1000L)
+        handler.postDelayed(watchdog, 700L)
     }
 
     override fun onDestroy() {
@@ -132,16 +153,16 @@ class TransformAccessibilityService : AccessibilityService() {
             lastForegroundPkg = evPkg!!
         }
 
-        val pkg = detectForegroundAppPkg(evPkg)
+        val (pkg, root) = detectForegroundAppAndRoot(evPkg)
         if (pkg.isBlank()) return
-        enforcePackage(pkg)
+        enforcePackage(pkg, root)
     }
 
-    private fun enforcePackage(pkg: String) {
-        // 1. PERMANENT PORN BLOCKER (No OFF switch ever!)
-        if (browserPackages.contains(pkg)) {
-            val root = rootInActiveWindow
-            if (root != null && hasAdultContent(root, 0)) {
+    private fun enforcePackage(pkg: String, activeRoot: AccessibilityNodeInfo?) {
+        // 1. PERMANENT PORN BLOCKER (Scans actual browser window root, NOT Floating Pill!)
+        if (isBrowserPkg(pkg)) {
+            val browserRoot = activeRoot ?: rootInActiveWindow
+            if (browserRoot != null && (hasAdultUrlBar(browserRoot, pkg) || hasAdultContent(browserRoot, 0))) {
                 store.incPornBlocks()
                 VibrationHelper.strongAlert(this)
                 kickHome("Permanent Porn Blocker: Adult content blocked!")
@@ -149,10 +170,10 @@ class TransformAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. SETTINGS BUG FIXED: Normal Settings stays OPEN! Only tamper/uninstall of THIS app is blocked!
+        // 2. ANTI-UNINSTALL GUARD (Normal Settings stays open; only tamper with THIS app is blocked)
         if (settingsPackages.contains(pkg)) {
-            val root = rootInActiveWindow
-            if (root != null && isTamperingWithThisApp(root)) {
+            val settingsRoot = activeRoot ?: rootInActiveWindow
+            if (settingsRoot != null && isTamperingWithThisApp(settingsRoot)) {
                 VibrationHelper.strongAlert(this)
                 kickHome("Transformation OS Anti-Uninstall Guard Active!")
             }
@@ -163,8 +184,9 @@ class TransformAccessibilityService : AccessibilityService() {
 
         val blockedApps = store.getBlockedApps()
 
-        // 3. INSTAGRAM PERMANENT 1:00 PM LOCK + 45m/60m DAILY CAP + EMERGENCY AI UNLOCK
+        // 3. INSTAGRAM PERMANENT 1:00 PM LOCK + DAILY CAP + HARDCORE
         if (store.isInstagramPkg(pkg)) {
+            ensureForegroundServiceAlive()
             if (store.isHardcoreActive()) {
                 triggerShield(pkg, "HARDCORE MODE ACTIVE", "Zero bypass until Hardcore timer finishes!", gateMode = null)
                 return
@@ -194,8 +216,9 @@ class TransformAccessibilityService : AccessibilityService() {
             return
         }
 
-        // 4. MASTER APP BLOCKER (Social Media & Selected Apps) + HARDCORE MODE
+        // 4. MASTER APP BLOCKER + HARDCORE MODE
         if (!blockedApps.contains(pkg)) return
+        ensureForegroundServiceAlive()
 
         if (store.isHardcoreActive()) {
             triggerShield(pkg, "HARDCORE MODE ACTIVE", "No AI bypass! Stay locked in on your 6-Month Transformation.", gateMode = null)
@@ -209,8 +232,7 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun triggerShield(pkg: String, title: String, subtitle: String, gateMode: String?) {
         val now = System.currentTimeMillis()
-        if (now - lastKickTs < 500L) return
-        lastForegroundPkg = ""
+        if (now - lastKickTs < 450L) return
         lastKickTs = now
 
         VibrationHelper.strongAlert(this)
@@ -305,20 +327,48 @@ class TransformAccessibilityService : AccessibilityService() {
     private fun launchUnlockGate(pkg: String, gateMode: String) {
         try {
             startActivity(Intent(this, UnlockGateActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
+                    Intent.FLAG_ACTIVITY_NO_HISTORY
+                )
                 putExtra("mode", gateMode)
                 putExtra("target_pkg", pkg)
             })
         } catch (_: Exception) {}
     }
 
+    private fun hasAdultUrlBar(root: AccessibilityNodeInfo, pkg: String): Boolean {
+        val urlIds = listOf(
+            "$pkg:id/url_bar",
+            "$pkg:id/mozac_browser_toolbar_url_view",
+            "$pkg:id/location_bar_edit_text",
+            "$pkg:id/search_box_text"
+        )
+        for (id in urlIds) {
+            try {
+                val nodes = root.findAccessibilityNodeInfosByViewId(id)
+                if (!nodes.isNullOrEmpty()) {
+                    for (n in nodes) {
+                        val txt = n.text?.toString()?.lowercase() ?: ""
+                        if (txt.isNotEmpty() && adultKeywords.any { txt.contains(it) }) return true
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return false
+    }
+
     private fun hasAdultContent(node: AccessibilityNodeInfo?, depth: Int): Boolean {
-        if (node == null || depth > 12) return false
+        if (node == null || depth > 18) return false
         val t = node.text?.toString()?.lowercase() ?: ""
         val d = node.contentDescription?.toString()?.lowercase() ?: ""
         if (t.isNotEmpty() && adultKeywords.any { t.contains(it) }) return true
         if (d.isNotEmpty() && adultKeywords.any { d.contains(it) }) return true
-        for (i in 0 until node.childCount) if (hasAdultContent(node.getChild(i), depth + 1)) return true
+        for (i in 0 until node.childCount) {
+            if (hasAdultContent(node.getChild(i), depth + 1)) return true
+        }
         return false
     }
 
@@ -341,7 +391,7 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun kickHome(msg: String) {
         val now = System.currentTimeMillis()
-        if (now - lastKickTs > 1500L) {
+        if (now - lastKickTs > 900L) {
             lastKickTs = now
             performGlobalAction(GLOBAL_ACTION_HOME)
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
