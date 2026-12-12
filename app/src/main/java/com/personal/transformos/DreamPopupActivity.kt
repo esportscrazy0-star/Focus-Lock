@@ -1,6 +1,8 @@
 package com.personal.transformos
 
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -8,7 +10,16 @@ import androidx.appcompat.app.AppCompatActivity
 class DreamPopupActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_dream_popup)
+
+        // Immediate strong alarm vibration when Dream / Maa-er Sopno pop-up opens
+        VibrationHelper.strongAlert(this)
+
         val store = TransformStore(this)
         val slot = intent.getStringExtra("slot") ?: "DREAM & TARGET CHECK"
         findViewById<TextView>(R.id.tvDreamSlot).text = "🔥 $slot • DAY ${store.getChallengeDay()}/180"

@@ -153,20 +153,40 @@ class TransformAccessibilityService : AccessibilityService() {
             lastForegroundPkg = evPkg!!
         }
 
+        // INSTANT INCOGNITO / TYPING CATCH: check event.text before page even loads!
+        if (!evPkg.isNullOrBlank() && isBrowserPkg(evPkg)) {
+            val evText = (event.text?.joinToString(" ") ?: "").lowercase()
+            if (evText.isNotEmpty() && adultKeywords.any { evText.contains(it) }) {
+                blockPornNow()
+                return
+            }
+        }
+
         val (pkg, root) = detectForegroundAppAndRoot(evPkg)
         if (pkg.isBlank()) return
         enforcePackage(pkg, root)
     }
 
     private fun enforcePackage(pkg: String, activeRoot: AccessibilityNodeInfo?) {
-        // 1. PERMANENT PORN BLOCKER (Scans actual browser window root, NOT Floating Pill!)
+        // 1. PERMANENT PORN BLOCKER (Incognito-Proof: scans all browser windows + URL bar + hintText!)
         if (isBrowserPkg(pkg)) {
-            val browserRoot = activeRoot ?: rootInActiveWindow
-            if (browserRoot != null && (hasAdultUrlBar(browserRoot, pkg) || hasAdultContent(browserRoot, 0))) {
-                store.incPornBlocks()
-                VibrationHelper.strongAlert(this)
-                kickHome("Permanent Porn Blocker: Adult content blocked!")
-                return
+            val rootsToScan = mutableListOf<AccessibilityNodeInfo>()
+            if (activeRoot != null) rootsToScan.add(activeRoot)
+            try {
+                windows?.forEach { w ->
+                    if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                        val r = w.root
+                        if (r != null && isBrowserPkg(r.packageName?.toString() ?: "")) {
+                            rootsToScan.add(r)
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            for (r in rootsToScan) {
+                if (hasAdultUrlBar(r, pkg) || hasAdultContent(r, 0)) {
+                    blockPornNow()
+                    return
+                }
             }
         }
 
@@ -387,6 +407,28 @@ class TransformAccessibilityService : AccessibilityService() {
         node.text?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         node.contentDescription?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         for (i in 0 until node.childCount) collectTexts(node.getChild(i), depth + 1, out)
+    }
+
+    private fun blockPornNow() {
+        val now = System.currentTimeMillis()
+        if (now - lastKickTs < 600L) return
+        lastKickTs = now
+        store.incPornBlocks()
+        VibrationHelper.strongAlert(this)
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        if (Settings.canDrawOverlays(this)) {
+            handler.post {
+                showOverlayShield(
+                    "porn_block",
+                    "PERMANENT PORN BLOCKER",
+                    "Incognito / Browser adult content blocked immediately.\nProtect your mind & 6-Month Transformation!",
+                    gateMode = null
+                )
+            }
+        } else {
+            Toast.makeText(this, "🔞 Permanent Porn Blocker: Adult content blocked!", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun kickHome(msg: String) {

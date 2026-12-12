@@ -80,7 +80,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tvGymCoachReply: TextView
     private lateinit var cardSetupBanner: LinearLayout
     private lateinit var tvSetupBanner: TextView
-    private lateinit var btnToggleMvd: Button
     private lateinit var btnStreakFreeze: Button
     private var selectedGymDay: String = "MON" 
     private lateinit var navButtons: List<Button>
@@ -258,7 +257,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvGymCoachReply = findViewById(R.id.tvGymCoachReply)
         cardSetupBanner = findViewById(R.id.cardSetupBanner)
         tvSetupBanner = findViewById(R.id.tvSetupBanner)
-        btnToggleMvd = findViewById(R.id.btnToggleMvd)
         btnStreakFreeze = findViewById(R.id.btnStreakFreeze)
         navButtons = listOf(
             findViewById(R.id.btnNavHome),
@@ -496,13 +494,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         // 1-Tap Guided Setup Banner + MVD + Streak Freeze + Mind/Voice Switcher
         findViewById<Button>(R.id.btnQuickFixPerms).setOnClickListener { showPermissionsWizard() }
-        btnToggleMvd.setOnClickListener {
-            val next = !store.isLowEnergyModeToday()
-            store.setLowEnergyModeToday(next)
-            VibrationHelper.tap(this)
-            Toast.makeText(this, if (next) "🔋 Low Energy Mode ON: Focus on Water + Astagfirullah + 10m Walk!" else "⚡ Full Discipline Mode Active!", Toast.LENGTH_SHORT).show()
-            refreshUI()
-        }
         btnStreakFreeze.setOnClickListener {
             if (store.isTodayStreakFrozen()) {
                 Toast.makeText(this, "❄️ Today's streak is already protected!", Toast.LENGTH_SHORT).show()
@@ -568,10 +559,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         } else {
             cardSetupBanner.visibility = View.GONE
         }
-        val mvdOn = store.isLowEnergyModeToday()
-        btnToggleMvd.text = if (mvdOn) "🔋 Low Energy: ON" else "🔋 Low Energy: OFF"
-        btnToggleMvd.setBackgroundResource(if (mvdOn) R.drawable.bg_btn_cyan else R.drawable.bg_btn_surface)
-        btnToggleMvd.setTextColor(android.graphics.Color.parseColor(if (mvdOn) "#04101B" else "#CBD5E1"))
         btnStreakFreeze.text = when {
             store.isTodayStreakFrozen() -> "❄️ Streak Frozen ✓"
             store.isStreakFreezeUsedThisWeek() -> "❄️ Freeze Used (0/1)"
@@ -1149,14 +1136,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             btnToggleStatusIcon.text = if (next == "PCT") "🔢 Status Bar Icon: Today % (Tap for Day)" else "🔢 Status Bar Icon: Day D# (Tap for %)"
             notifyHudService()
         }
-        val btnPerm = Button(this).apply { text = "🛡 Open 4-Check Shield Permissions Wizard" }
+        val btnPerm = Button(this).apply { text = "🛡 Open 5-Check Shield Permissions Wizard" }
         btnPerm.setOnClickListener { showPermissionsWizard() }
+        val btnOtaUpdate = Button(this).apply { text = "🔄 1-CLICK UPDATE APP (AUTO-DOWNLOAD)" }
+        btnOtaUpdate.setOnClickListener { AppUpdater.checkAndInstallUpdate(this) }
 
-        lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
+        lay.addView(btnOtaUpdate); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
 
+        val scrollWrap = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
             .setTitle("⚙ Transformation OS Settings")
-            .setView(lay)
+            .setView(scrollWrap)
             .setPositiveButton("SAVE") { _, _ ->
                 store.setGeminiKey(etGem.text.toString())
                 store.setElevenLabsKey(etElKey.text.toString())

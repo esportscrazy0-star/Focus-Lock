@@ -24,39 +24,124 @@ object AiGatekeeperEngine {
         "maa", "baba", "tuition", "class", "study", "notes", "otp", "bank", "upi"
     )
 
+    private fun callOpenAiCompatible(urlStr: String, apiKey: String, model: String, sys: String, prompt: String, maxTokens: Int): Pair<String?, String> {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 9000
+                readTimeout = 15000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("Authorization", "Bearer $apiKey")
+            }
+            val msgs = JSONArray()
+                .put(JSONObject().put("role", "system").put("content", sys))
+                .put(JSONObject().put("role", "user").put("content", prompt))
+            val body = JSONObject()
+                .put("model", model)
+                .put("messages", msgs)
+                .put("temperature", 0.35)
+                .put("max_tokens", maxTokens)
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+            val code = conn.responseCode
+            if (code in 200..299) {
+                val txt = BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
+                val ans = JSONObject(txt).getJSONArray("choices").getJSONObject(0)
+                    .getJSONObject("message").getString("content").trim()
+                ans to "OK ($model)"
+            } else {
+                val errBody = try { conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(120) ?: "" } catch (_: Exception) { "" }
+                null to "HTTP $code ($model) $errBody".trim()
+            }
+        } catch (e: Exception) {
+            null to "${e.message ?: "Network error"} ($model)"
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
     private fun callGeminiDetailed(apiKey: String, sys: String, prompt: String, maxTokens: Int = 260): Pair<String?, String> {
         val cleanKey = apiKey.trim().replace("\n", "").replace(" ", "")
-        if (cleanKey.isBlank()) return null to "No Gemini API key set"
+        if (cleanKey.isBlank()) return null to "No API key set (Settings ⚙ mein paste karo)"
 
+        // Auto-detect Groq (gsk_), OpenRouter (sk-or-), or OpenAI (sk-) keys!
+        if (cleanKey.startsWith("gsk_")) {
+            for (m in listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant")) {
+                val res = callOpenAiCompatible("https://api.groq.com/openai/v1/chat/completions", cleanKey, m, sys, prompt, maxTokens)
+                if (res.first != null) return res
+            }
+        } else if (cleanKey.startsWith("sk-or-")) {
+            for (m in listOf("google/gemini-2.0-flash-001", "meta-llama/llama-3.3-70b-instruct:free")) {
+                val res = callOpenAiCompatible("https://openrouter.ai/api/v1/chat/completions", cleanKey, m, sys, prompt, maxTokens)
+                if (res.first != null) return res
+            }
+        } else if (cleanKey.startsWith("sk-")) {
+            val res = callOpenAiCompatible("https://api.openai.com/v1/chat/completions", cleanKey, "gpt-4o-mini", sys, prompt, maxTokens)
+            if (res.first != null) return res
+        }
+
+        // Universal Gemini (supports AIza..., AQ..., Vertex Express, v1beta & v1, all Flash models)
         val encKey = URLEncoder.encode(cleanKey, "UTF-8")
-        val models = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
-        val endpoints = mutableListOf<Pair<String, String>>()
+        val models = mutableListOf(
+            "gemini-2.5-flash",
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-lite",
+            "gemini-1.5-flash"
+        )
+        // Dynamically discover ALL live generateContent models available on this API key (supports any new Gemini version!)
+        if (!cleanKey.startsWith("AQ.")) {
+            try {
+                val listUrl = URL("https://generativelanguage.googleapis.com/v1beta/models?key=$encKey")
+                val lConn = (listUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 6000
+                }
+                if (lConn.responseCode in 200..299) {
+                    val mTxt = BufferedReader(InputStreamReader(lConn.inputStream, Charsets.UTF_8)).use { it.readText() }
+                    val arr = JSONObject(mTxt).optJSONArray("models")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.getJSONObject(i)
+                            val methods = obj.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
+                            val rawName = obj.optString("name", "").removePrefix("models/")
+                            if (methods.contains("generateContent") && rawName.startsWith("gemini") && !rawName.contains("vision") && !models.contains(rawName)) {
+                                models.add(rawName)
+                            }
+                        }
+                    }
+                }
+                lConn.disconnect()
+            } catch (_: Exception) {}
+        }
+        val endpoints = mutableListOf<Triple<String, String, Boolean>>() // url, label, useHeaderOnly
 
-        // Support both new AQ. keys (AI Studio / Vertex Express) and standard AIza keys
         if (cleanKey.startsWith("AQ.")) {
             for (m in models) {
-                endpoints.add("https://aiplatform.googleapis.com/v1/publishers/google/models/$m:generateContent?key=$encKey" to "$m (Vertex)")
-                endpoints.add("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent" to "$m (GL-Hdr)")
+                endpoints.add(Triple("https://aiplatform.googleapis.com/v1/publishers/google/models/$m:generateContent?key=$encKey", "$m (Vertex)", false))
+                endpoints.add(Triple("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent", "$m (GL-Hdr)", true))
             }
         } else {
             for (m in models) {
-                endpoints.add("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent?key=$encKey" to m)
-                endpoints.add("https://aiplatform.googleapis.com/v1/publishers/google/models/$m:generateContent?key=$encKey" to "$m (Vertex)")
+                endpoints.add(Triple("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent?key=$encKey", "$m (v1beta)", false))
+                endpoints.add(Triple("https://generativelanguage.googleapis.com/v1/models/$m:generateContent?key=$encKey", "$m (v1)", false))
             }
         }
 
         var lastErr = "Connection failed"
-        for ((urlStr, label) in endpoints) {
+        for ((urlStr, label, useHeaderOnly) in endpoints) {
             var conn: HttpURLConnection? = null
             try {
-                val url = URL(urlStr)
-                conn = (url.openConnection() as HttpURLConnection).apply {
+                conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 9000
                     readTimeout = 15000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                    setRequestProperty("x-goog-api-key", cleanKey)
+                    if (useHeaderOnly) setRequestProperty("x-goog-api-key", cleanKey)
                 }
                 val body = JSONObject().apply {
                     put("contents", JSONArray().put(
@@ -74,9 +159,7 @@ object AiGatekeeperEngine {
                         .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text").trim()
                     return ans to "OK ($label)"
                 } else {
-                    val errBody = try {
-                        conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(120) ?: ""
-                    } catch (_: Exception) { "" }
+                    val errBody = try { conn.errorStream?.bufferedReader()?.use { it.readText() }?.take(120) ?: "" } catch (_: Exception) { "" }
                     lastErr = "HTTP $code ($label) $errBody".trim()
                 }
             } catch (e: Exception) {
