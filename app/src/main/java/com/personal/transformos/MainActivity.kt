@@ -896,34 +896,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val etLong = EditText(this).apply { hint = "Weekly Long Videos Target (e.g. 2)"; setText(store.getWeeklyLongTarget().toString()) }
         val etShort = EditText(this).apply { hint = "Weekly Short Videos Target (e.g. 2)"; setText(store.getWeeklyShortTarget().toString()) }
         val etTimes = EditText(this).apply {
-            hint = "4 Pop-up Times (HH:mm, comma separated)"
+            hint = "6 Pop-up Times (HH:mm, comma separated)"
             setText(store.getDreamPopupTimes().joinToString(","))
         }
         val etMsg = EditText(this).apply {
-            hint = "Maa-er ghor / sopno / kosto message"
+            hint = "Maa-er kosto / sopno message"
+            minLines = 5
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
             setText(store.getDreamPopupMessage())
         }
         val cbOn = CheckBox(this).apply {
-            text = "Enable 4x Daily Dream Pop-ups"
+            text = "Enable 6x Daily Maa-er Kosto Pop-ups"
             isChecked = store.isDreamPopupsEnabled()
         }
         lay.addView(TextView(this).apply { text = "Weekly Long Video Target:" }); lay.addView(etLong)
         lay.addView(TextView(this).apply { text = "Weekly Short Video Target:" }); lay.addView(etShort)
-        lay.addView(TextView(this).apply { text = "4 Daily Pop-up Times (24h HH:mm):" }); lay.addView(etTimes)
-        lay.addView(TextView(this).apply { text = "Custom Emotional / Maa-er Sopno Message:" }); lay.addView(etMsg)
+        lay.addView(TextView(this).apply { text = "6 Daily Pop-up Times (24h HH:mm):" }); lay.addView(etTimes)
+        lay.addView(TextView(this).apply { text = "Aman's Emotional Maa-er Kosto Message:" }); lay.addView(etMsg)
         lay.addView(cbOn)
 
+        val scroll = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
-            .setTitle("🎬 Customize Video Target & 4x Pop-ups")
-            .setView(lay)
+            .setTitle("🎬 Customize Video Target & 6x Pop-ups")
+            .setView(scroll)
             .setPositiveButton("Save") { _, _ ->
                 etLong.text.toString().toIntOrNull()?.let { store.setWeeklyLongTarget(it) }
                 etShort.text.toString().toIntOrNull()?.let { store.setWeeklyShortTarget(it) }
                 val parsed = etTimes.text.toString().split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
-                if (parsed.size == 4) store.setDreamPopupTimes(parsed)
+                if (parsed.isNotEmpty()) store.setDreamPopupTimes(parsed.take(6))
                 store.setDreamPopupMessage(etMsg.text.toString())
                 store.setDreamPopupsEnabled(cbOn.isChecked)
-                Toast.makeText(this, "✅ Video Target & 4x Dream Pop-ups Saved!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "✅ Video Target & 6x Maa-er Kosto Pop-ups Saved!", Toast.LENGTH_SHORT).show()
                 refreshUI()
             }
             .setNegativeButton("Cancel", null).show()
@@ -1242,7 +1245,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvAstagCount.text = "$astag / 1000"
         pbAstag.progress = astag.coerceAtMost(1000)
         tvVideoTargetSummary.text = "Weekly: Long ${store.getWeeklyLongDone()}/${store.getWeeklyLongTarget()}  •  Short ${store.getWeeklyShortDone()}/${store.getWeeklyShortTarget()}"
-        tvDreamTimesSummary.text = "4x Pop-ups: ${store.getDreamPopupTimes().joinToString(", ")} (${if (store.isDreamPopupsEnabled()) "ON" else "OFF"})"
+        tvDreamTimesSummary.text = "6x Pop-ups: ${store.getDreamPopupTimes().joinToString(", ")} (${if (store.isDreamPopupsEnabled()) "ON" else "OFF"})"
         renderGymTab()
         TransformWidgetProvider.updateAll(this)
         notifyHudService()

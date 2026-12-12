@@ -425,7 +425,7 @@ class TransformForegroundService : Service() {
             }
         }
 
-        // 1B. 4-TIME CUSTOM DREAM / MAA-ER GHOR / VIDEO TARGET POP-UPS!
+        // 1B. 6-TIME CUSTOM MAA-ER KOSTO / DREAM / VIDEO TARGET POP-UPS!
         if (store.isDreamPopupsEnabled()) {
             val dTimes = store.getDreamPopupTimes()
             dTimes.forEachIndexed { idx, tStr ->
@@ -434,7 +434,7 @@ class TransformForegroundService : Service() {
                     store.markTriggerFired(tag)
                     VibrationHelper.strongAlert(this)
                     val i = Intent(this, DreamPopupActivity::class.java).putExtra("slot", "DREAM CHECK #${idx + 1} ($tStr)")
-                    fireReliablePopup(i, 9200 + idx, "🔥 Maa-er Ghor & Video Target ($tStr)", store.getDreamPopupMessage().take(90))
+                    fireReliablePopup(i, 9200 + idx, "💔 Aman — Maa-er Kosto & Video Target ($tStr)", store.getDreamPopupMessage().take(95))
                     return
                 }
             }

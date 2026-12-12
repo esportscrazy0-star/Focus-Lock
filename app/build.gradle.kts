@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 18
-        versionName = "4.5-AutoUpdate"
+        versionCode = 19
+        versionName = "4.6-MaaSopno6x"
     }
 
     buildTypes {

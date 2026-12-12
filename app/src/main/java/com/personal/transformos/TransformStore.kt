@@ -689,23 +689,27 @@ class TransformStore(context: Context) {
         prefs.edit().putInt("vid_short_done_${currentWeekKey()}", n).apply()
     }
 
-    // ── 4-TIME CUSTOM DREAM / MAA-ER GHOR / KOSTO POP-UP ─────────────────────
+    // ── 6-TIME CUSTOM DREAM / MAA-ER KOSTO / VIDEO TARGET POP-UP ─────────────
     fun isDreamPopupsEnabled(): Boolean = prefs.getBoolean("dream_popups_enabled", true)
     fun setDreamPopupsEnabled(v: Boolean) = prefs.edit().putBoolean("dream_popups_enabled", v).apply()
     fun getDreamPopupTimes(): List<String> {
-        val raw = prefs.getString("dream_popup_times", "09:30,13:30,17:30,21:30") ?: "09:30,13:30,17:30,21:30"
+        val def = "09:00,11:30,14:00,16:30,19:30,22:00"
+        val raw = prefs.getString("dream_popup_times_v6", def) ?: def
         val parts = raw.split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
-        return if (parts.size == 4) parts else listOf("09:30", "13:30", "17:30", "21:30")
+        return if (parts.isNotEmpty()) parts.take(6) else listOf("09:00", "11:30", "14:00", "16:30", "19:30", "22:00")
     }
     fun setDreamPopupTimes(times: List<String>) {
-        prefs.edit().putString("dream_popup_times", times.take(4).joinToString(",")).apply()
+        val clean = times.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }.take(6)
+        if (clean.isNotEmpty()) {
+            prefs.edit().putString("dream_popup_times_v6", clean.joinToString(",")).apply()
+        }
     }
     fun getDreamPopupMessage(): String = prefs.getString(
-        "dream_popup_msg",
-        "Maa-er ghor, tomar sopno ar kosto kokhono bhulbe na! Time waste bondho koro — Weekly Video Target & 6-Month Transformation complete kortei hobe."
+        "dream_popup_msg_v6",
+        "AMAN, TUI KI BHABE TIME WASTE KORISH?!\nEkbar chokh bondho kore tor Maa-er mukh-ta bhab...\n\nTor Maa emon ekta poribare biye hoye eshechilo jekhane bakider obostha bhalo chilo, kintu Papa kichu korte chayni. Manush amader gorib bhabto, purono jama-kapor dito, keu bhalo kore kotha bolto na — sobai nichu chokhe dekhto.\n\nAaj Maa-er boyosh hoye geche, sorir-ta ar tanchhe na... tobuo oi klanto sorir niye Maa ASHA-r chakri kore ghor chalachhe! Tor Maa nijer shokh, aram, jibon — sob bisorjon diyeche shudhu tor jonno.\n\nEkhon VIP sajbar, baire ghure berabar, ba ke ki bhablo seta dekhar somoy noy. Tui ja achis, jeta achis, seta accept kor — ar ei goribi-r circle-ta tor haat diyei bhangte hobe!\n\nPhone rakh. Taka income kor, save kor, daily video ar kaaj complete kor. Toke ekta EMPIRE banate hobe, Aman — ar TUI PARBI!\nMaa-er kosto-ta tor shokti bana. Ekhuni kaaj start kor!"
     ) ?: ""
     fun setDreamPopupMessage(msg: String) {
-        if (msg.isNotBlank()) prefs.edit().putString("dream_popup_msg", msg.trim()).apply()
+        if (msg.isNotBlank()) prefs.edit().putString("dream_popup_msg_v6", msg.trim()).apply()
     }
 
     // ── COMPLETE GYM & FITNESS TRACKING SYSTEM ───────────────────────────────
