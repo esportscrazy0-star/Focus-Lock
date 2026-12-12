@@ -78,6 +78,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var gymDietContainer: LinearLayout
     private lateinit var etGymCoachInput: EditText
     private lateinit var tvGymCoachReply: TextView
+    private lateinit var cardSetupBanner: LinearLayout
+    private lateinit var tvSetupBanner: TextView
+    private lateinit var btnToggleMvd: Button
+    private lateinit var btnStreakFreeze: Button
     private var selectedGymDay: String = "MON" 
     private lateinit var navButtons: List<Button>
 
@@ -252,12 +256,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         gymDietContainer = findViewById(R.id.gymDietContainer)
         etGymCoachInput = findViewById(R.id.etGymCoachInput)
         tvGymCoachReply = findViewById(R.id.tvGymCoachReply)
+        cardSetupBanner = findViewById(R.id.cardSetupBanner)
+        tvSetupBanner = findViewById(R.id.tvSetupBanner)
+        btnToggleMvd = findViewById(R.id.btnToggleMvd)
+        btnStreakFreeze = findViewById(R.id.btnStreakFreeze)
         navButtons = listOf(
             findViewById(R.id.btnNavHome),
             findViewById(R.id.btnNavShield),
             findViewById(R.id.btnNavRemind),
             findViewById(R.id.btnNavMind),
-            findViewById(R.id.btnNavVoice),
             findViewById(R.id.btnNavGym)
         )
 
@@ -330,6 +337,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         findViewById<Button>(R.id.btnDrinkGlassHome).setOnClickListener {
             store.addWaterGlass(1)
+            store.setLastWaterAlertTs(System.currentTimeMillis())
             VibrationHelper.success(this)
             refreshUI()
         }
@@ -474,7 +482,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (ok) {
                     store.saveDailyJournalEntry(store.todayKey(), rawText, summary)
                 }
-                runOnUiThread {
+                runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread;
                     tvMindAiFeedback.text = if (ok) "✨ TODAY'S SUMMARY (SAVED):\n$summary" else "❌ $summary"
                     if (ok) {
                         VibrationHelper.success(this)
@@ -485,6 +493,36 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }.start()
         }
         btnViewJournalHistory.setOnClickListener { showJournalHistoryDialog() }
+
+        // 1-Tap Guided Setup Banner + MVD + Streak Freeze + Mind/Voice Switcher
+        findViewById<Button>(R.id.btnQuickFixPerms).setOnClickListener { showPermissionsWizard() }
+        btnToggleMvd.setOnClickListener {
+            val next = !store.isLowEnergyModeToday()
+            store.setLowEnergyModeToday(next)
+            VibrationHelper.tap(this)
+            Toast.makeText(this, if (next) "🔋 Low Energy Mode ON: Focus on Water + Astagfirullah + 10m Walk!" else "⚡ Full Discipline Mode Active!", Toast.LENGTH_SHORT).show()
+            refreshUI()
+        }
+        btnStreakFreeze.setOnClickListener {
+            if (store.isTodayStreakFrozen()) {
+                Toast.makeText(this, "❄️ Today's streak is already protected!", Toast.LENGTH_SHORT).show()
+            } else if (store.isStreakFreezeUsedThisWeek()) {
+                Toast.makeText(this, "❄️ Weekly Streak Freeze already used this week. Next pass unlocks Monday!", Toast.LENGTH_SHORT).show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle("❄️ Activate Weekly Streak Freeze?")
+                    .setMessage("Sick ya exam day ke liye 1-time weekly pass: aaj ka streak 100% safe rahega.")
+                    .setPositiveButton("Activate") { _, _ ->
+                        store.activateStreakFreezeToday()
+                        VibrationHelper.success(this)
+                        Toast.makeText(this, "❄️ Streak Freeze Activated for Today!", Toast.LENGTH_SHORT).show()
+                        refreshUI()
+                    }
+                    .setNegativeButton("Cancel", null).show()
+            }
+        }
+        findViewById<Button>(R.id.btnSubVoiceFromMind).setOnClickListener { switchTab(5) }
+        findViewById<Button>(R.id.btnSubMindFromVoice).setOnClickListener { switchTab(3) }
 
         // Astagfirullah 1000x Daily Counter
         findViewById<Button>(R.id.btnAstag1).setOnClickListener { store.addAstag(1); VibrationHelper.tap(this); refreshUI() }
@@ -523,7 +561,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val next = !store.isTodayGymCompleted()
             store.setTodayGymCompleted(next)
             if (next) VibrationHelper.success(this) else VibrationHelper.tap(this)
-            renderGymTab()
+            val pCount = listOf(isAccessibilityOn(), Settings.canDrawOverlays(this), isBatteryUnrestricted(), dpm.isAdminActive(adminComponent), hasUsageStatsPermission()).count { it }
+        if (pCount < 5) {
+            cardSetupBanner.visibility = View.VISIBLE
+            tvSetupBanner.text = "⚠ Shield Setup: $pCount/5 Permissions Active — Tap Fix Now for 100% Insta Lock & Alerts"
+        } else {
+            cardSetupBanner.visibility = View.GONE
+        }
+        val mvdOn = store.isLowEnergyModeToday()
+        btnToggleMvd.text = if (mvdOn) "🔋 Low Energy: ON" else "🔋 Low Energy: OFF"
+        btnToggleMvd.setBackgroundResource(if (mvdOn) R.drawable.bg_btn_cyan else R.drawable.bg_btn_surface)
+        btnToggleMvd.setTextColor(android.graphics.Color.parseColor(if (mvdOn) "#04101B" else "#CBD5E1"))
+        btnStreakFreeze.text = when {
+            store.isTodayStreakFrozen() -> "❄️ Streak Frozen ✓"
+            store.isStreakFreezeUsedThisWeek() -> "❄️ Freeze Used (0/1)"
+            else -> "❄️ Streak Freeze (1/wk)"
+        }
+        renderGymTab()
         }
 
         findViewById<Button>(R.id.btnLogWeight).setOnClickListener {
@@ -549,7 +603,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             tvGymCoachReply.text = "🤖 Fitness Coach analyzing..."
             Thread {
                 val (ok, rep) = AiGatekeeperEngine.askFitnessCoach(q, store)
-                runOnUiThread {
+                runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread;
                     tvGymCoachReply.text = if (ok) "🏋️ COACH:\n$rep" else "❌ $rep"
                 }
             }.start()
@@ -701,7 +755,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     Thread {
                         val fix = AiGatekeeperEngine.generateWeaknessFix(w, store)
                         store.addWeakness(w, fix)
-                        runOnUiThread { refreshUI() }
+                        runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread; refreshUI() }
                     }.start()
                 }
             }.setNegativeButton("Cancel", null).show()
@@ -783,7 +837,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val (path, msg) = ElevenLabsClient.generateAndSaveMp3(
                 this, store.getElevenLabsKey(), store.getElevenLabsVoiceId(), sec.text, sec.id
             )
-            runOnUiThread {
+            runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread;
                 if (path != null) {
                     store.updateVoiceSectionAudio(sec.id, path, "ELEVENLABS")
                     VibrationHelper.success(this)
@@ -1066,7 +1120,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             Toast.makeText(this, "Testing Gemini API...", Toast.LENGTH_SHORT).show()
             Thread {
                 val (_, msg) = AiGatekeeperEngine.testGeminiApi(k)
-                runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+                runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread; Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
             }.start()
         }
         val btnExport = Button(this).apply { text = "💾 1-Tap Export Backup (Save 6-Month Data)" }
@@ -1155,11 +1209,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tabShield.visibility = if (idx == 1) View.VISIBLE else View.GONE
         tabRemind.visibility = if (idx == 2) View.VISIBLE else View.GONE
         tabMind.visibility = if (idx == 3) View.VISIBLE else View.GONE
-        tabVoice.visibility = if (idx == 4) View.VISIBLE else View.GONE
-        tabGym.visibility = if (idx == 5) View.VISIBLE else View.GONE
+        tabGym.visibility = if (idx == 4) View.VISIBLE else View.GONE
+        tabVoice.visibility = if (idx == 5) View.VISIBLE else View.GONE
+        val highlightIdx = if (idx == 5) 3 else idx
         navButtons.forEachIndexed { i, b ->
-            b.setBackgroundResource(if (i == idx) R.drawable.bg_nav_active else android.R.color.transparent)
-            b.setTextColor(ContextCompat.getColor(this, if (i == idx) android.R.color.white else android.R.color.darker_gray))
+            b.setBackgroundResource(if (i == highlightIdx) R.drawable.bg_nav_active else android.R.color.transparent)
+            b.setTextColor(ContextCompat.getColor(this, if (i == highlightIdx) android.R.color.white else android.R.color.darker_gray))
         }
     }
 
@@ -1173,7 +1228,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     if (pkg == packageName) null else ShieldAppRow(ri.loadLabel(pm).toString(), pkg, ri.loadIcon(pm), blocked.contains(pkg))
                 }.distinctBy { it.pkg }
                 .sortedWith(compareByDescending<ShieldAppRow> { it.blocked }.thenBy { it.name.lowercase() })
-            runOnUiThread { allApps = list; filterApps(etSearchApps.text?.toString() ?: "") }
+            runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread; allApps = list; filterApps(etSearchApps.text?.toString() ?: "") }
         }.start()
     }
 

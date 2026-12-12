@@ -2,57 +2,54 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetRoot"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="horizontal"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_card"
     android:gravity="center_vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="10dp"
-    android:background="@drawable/bg_card_hero">
+    android:orientation="horizontal"
+    android:padding="12dp">
+
+    <ImageView
+        android:id="@+id/ivWidgetRing"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:contentDescription="Daily Progress Ring" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:orientation="vertical">
+
         <TextView
             android:id="@+id/tvWidgetDay"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="DAY 1 / 180"
-            android:textColor="#FBBF24"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-        <TextView
-            android:id="@+id/tvWidgetToday"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="Today: 0%  •  6M: 1%"
-            android:textColor="#F8FAFC"
+            android:text="⚡ DAY 1 / 180 • 🔥 0d"
+            android:textColor="#10B981"
             android:textSize="12sp"
             android:textStyle="bold" />
-    </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="end">
         <TextView
             android:id="@+id/tvWidgetWater"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="💧 0 / 12 gl"
-            android:textColor="#00E5FF"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="3dp"
+            android:text="💧 Water: 0 / 12 gl"
+            android:textColor="#94A3B8"
+            android:textSize="11sp" />
+
         <TextView
-            android:id="@+id/tvWidgetInsta"
+            android:id="@+id/btnWidgetShieldToggle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="Insta: 0/45m"
-            android:textColor="#94A3B8"
-            android:textSize="10sp" />
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_btn_gold"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:text="🛡 Focus Shield: OFF"
+            android:textColor="#05070E"
+            android:textSize="10sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

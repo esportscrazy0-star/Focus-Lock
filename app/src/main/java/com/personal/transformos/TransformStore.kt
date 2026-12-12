@@ -4,6 +4,8 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -102,9 +104,11 @@ class TransformStore(context: Context) {
             prefs.edit().putString("routine_tasks_json", arr.toString()).apply()
         }
 
-        val lastDate = prefs.getString("active_date", "")
-        if (lastDate != today) {
-            if (!lastDate.isNullOrEmpty()) {
+        val lastDate = prefs.getString("active_date", "") ?: ""
+        if (lastDate.isEmpty()) {
+            prefs.edit().putString("active_date", today).apply()
+        } else if (today > lastDate) {
+            if (true) {
                 // Save yesterday's final daily score & missed list before resetting ticks
                 val yTasks = getRoutineTasksRaw()
                 val yDone = yTasks.count { it.done }
@@ -757,6 +761,73 @@ class TransformStore(context: Context) {
         if (set.contains("m6")) g += 20 // Dinner: Rice + 2 Eggs/Chicken
         return g
     }
+
+
+    // ── RETENTION: LOW ENERGY MODE (MVD) & WEEKLY STREAK FREEZE ──────────────
+    fun isLowEnergyModeToday(): Boolean {
+        ensureInitializedAndRollover()
+        return prefs.getBoolean("mvd_mode_${todayKey()}", false)
+    }
+    fun setLowEnergyModeToday(on: Boolean) {
+        ensureInitializedAndRollover()
+        prefs.edit().putBoolean("mvd_mode_${todayKey()}", on).apply()
+    }
+    fun isStreakFreezeUsedThisWeek(): Boolean {
+        return prefs.getBoolean("streak_freeze_${currentWeekKey()}", false)
+    }
+    fun activateStreakFreezeToday(): Boolean {
+        ensureInitializedAndRollover()
+        if (isStreakFreezeUsedThisWeek()) return false
+        prefs.edit()
+            .putBoolean("streak_freeze_${currentWeekKey()}", true)
+            .putBoolean("streak_frozen_${todayKey()}", true)
+            .apply()
+        saveDayScoreHistory(todayKey(), 100)
+        return true
+    }
+    fun isTodayStreakFrozen(): Boolean = prefs.getBoolean("streak_frozen_${todayKey()}", false)
+
+
+    // ── TIMEZONE & MIDNIGHT-SAFE STREAK ENGINE (LocalDate.toEpochDay + Never Miss Twice) ─
+    data class StreakState(val count: Int, val isRecoveryWindowActive: Boolean)
+
+    private fun todayEpochDay(): Long = LocalDate.now(ZoneId.systemDefault()).toEpochDay()
+
+    fun evaluateStreakStatus(): StreakState {
+        val lastDay = prefs.getLong("streak_last_epoch_day", -1L)
+        val current = prefs.getInt("streak_safe_count", 0)
+        if (lastDay == -1L) return StreakState(current, false)
+        val diff = todayEpochDay() - lastDay
+        return when {
+            diff <= 1L -> StreakState(current, false)
+            diff == 2L -> StreakState(current, true) // 24-hour "Never Miss Twice" recovery window
+            else -> {
+                prefs.edit().putInt("streak_safe_count", 0).apply()
+                StreakState(0, false)
+            }
+        }
+    }
+
+    fun recordDailyStreakCompletion(): Int {
+        val today = todayEpochDay()
+        val lastDay = prefs.getLong("streak_last_epoch_day", -1L)
+        val current = prefs.getInt("streak_safe_count", 0)
+        if (lastDay >= today) return current // Same-day duplicate or backward clock shift guard
+        val diff = if (lastDay == -1L) 1L else today - lastDay
+        val next = when {
+            diff == 1L -> current + 1
+            diff == 2L -> current + 1 // Never Miss Twice recovery
+            else -> 1
+        }
+        prefs.edit().putInt("streak_safe_count", next).putLong("streak_last_epoch_day", today).apply()
+        return next
+    }
+
+    fun stopHardcoreMode() {
+        prefs.edit().putLong("hardcore_until_ts", 0L).apply()
+    }
+
+    fun getPrefs(): SharedPreferences = prefs
 
     // ── Triggers & API Keys (Gemini + ElevenLabs) ───────────────────────────
     fun hasTriggerFired(tag: String): Boolean { ensureInitializedAndRollover(); return (prefs.getStringSet("fired_triggers", emptySet()) ?: emptySet()).contains(tag) }

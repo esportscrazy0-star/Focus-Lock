@@ -194,4 +194,30 @@ object AiGatekeeperEngine {
         return if (raw != null) true to raw
         else false to "Gemini Coach Error: $err (Settings ⚙ mein API key check karo)"
     }
+
+    // ── 3-TIER ESCALATION & 15-MIN COOLDOWN LOCK ─────────────────────────────
+    fun recordAndGetAttemptTier(store: TransformStore, pkg: String): Int {
+        val now = System.currentTimeMillis()
+        val oneHourAgo = now - 3_600_000L
+        val prefs = store.getPrefs()
+        val key = "gate_attempts_$pkg"
+        val list = (prefs.getString(key, "") ?: "")
+            .split(",")
+            .mapNotNull { it.toLongOrNull() }
+            .filter { it >= oneHourAgo }
+            .toMutableList()
+        list.add(now)
+        prefs.edit().putString(key, list.joinToString(",")).apply()
+        return list.size.coerceAtMost(3)
+    }
+
+    fun setCooldownLock(store: TransformStore, pkg: String, minutes: Int = 15) {
+        val until = System.currentTimeMillis() + minutes * 60_000L
+        store.getPrefs().edit().putLong("cooldown_until_$pkg", until).apply()
+    }
+
+    fun getRemainingCooldownSec(store: TransformStore, pkg: String): Long {
+        val until = store.getPrefs().getLong("cooldown_until_$pkg", 0L)
+        return ((until - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
+    }
 }

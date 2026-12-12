@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.Service
 import android.app.usage.UsageEvents
@@ -48,10 +49,12 @@ class TransformForegroundService : Service() {
         const val NOTIF_ID = 8001
         const val ACTION_ADD_WATER = "com.personal.transformos.ACTION_ADD_WATER"
         const val ACTION_REFRESH_HUD = "com.personal.transformos.ACTION_REFRESH_HUD"
+        const val ACTION_ALARM_TICK = "com.personal.transformos.ACTION_ALARM_TICK"
     }
 
     private var lastUsageKickTs = 0L
     private var lastUsagePkg = ""
+    private var lastInstaTickMs = 0L
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -77,7 +80,8 @@ class TransformForegroundService : Service() {
                     }
                 }
             } catch (_: Exception) {}
-            handler.postDelayed(this, 1500L)
+            val pollMs = if (isAccessibilityRunning()) 1200L else 600L
+            handler.postDelayed(this, pollMs)
         }
     }
 
@@ -131,8 +135,14 @@ class TransformForegroundService : Service() {
                 kickViaUsageEngine(pkg, "EMERGENCY_INSTA", "INSTAGRAM LIMIT REACHED")
                 return
             }
-            // Count time reliably (1.5s rounded to 2s every ~2 ticks -> add 1s per 1.5s or 2s)
-            store.addInstaUsedSec(2)
+            val nowMs = System.currentTimeMillis()
+            if (lastInstaTickMs == 0L || nowMs - lastInstaTickMs > 5000L) {
+                lastInstaTickMs = nowMs
+            } else if (nowMs - lastInstaTickMs >= 1000L) {
+                val sec = ((nowMs - lastInstaTickMs) / 1000L).toInt().coerceIn(1, 5)
+                store.addInstaUsedSec(sec)
+                lastInstaTickMs = nowMs
+            }
             return
         }
 
@@ -147,7 +157,7 @@ class TransformForegroundService : Service() {
 
     private fun kickViaUsageEngine(pkg: String, gateMode: String?, toastMsg: String) {
         val now = System.currentTimeMillis()
-        if (now - lastUsageKickTs < 1500L) return
+        if (now - lastUsageKickTs < 800L) return
         lastUsageKickTs = now
         lastUsagePkg = ""
         VibrationHelper.strongAlert(this)
@@ -188,7 +198,9 @@ class TransformForegroundService : Service() {
             startForeground(NOTIF_ID, notif)
         }
         handler.post(ticker)
-        handler.postDelayed(usageEnforcer, 1500L)
+        handler.postDelayed(usageEnforcer, 450L)
+        updateFloatingPill()
+        scheduleNextDozeAlarm(60_000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -196,6 +208,7 @@ class TransformForegroundService : Service() {
         when (intent?.action) {
             ACTION_ADD_WATER -> {
                 store.addWaterGlass(1)
+                store.setLastWaterAlertTs(System.currentTimeMillis())
                 VibrationHelper.tap(this)
                 Toast.makeText(this, "💧 +1 Glass (${store.getWaterGlassesToday()}/${store.getWaterTargetGlasses()})", Toast.LENGTH_SHORT).show()
                 refreshAllTimeHud()
@@ -203,8 +216,39 @@ class TransformForegroundService : Service() {
             ACTION_REFRESH_HUD -> {
                 refreshAllTimeHud()
             }
+            ACTION_ALARM_TICK -> {
+                try {
+                    checkAllSchedules()
+                    refreshAllTimeHud()
+                } catch (_: Exception) {}
+                scheduleNextDozeAlarm(60_000L)
+            }
         }
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Realme UI / Recents clear protection: immediately schedule 500ms restart so Floating Pill & Blocker stay alive!
+        scheduleNextDozeAlarm(500L)
+        super.onTaskRemoved(rootIntent)
+    }
+
+    private fun scheduleNextDozeAlarm(delayMs: Long) {
+        try {
+            val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val i = Intent(this, ExactAlarmReceiver::class.java).apply { action = ACTION_ALARM_TICK }
+            val pi = PendingIntent.getBroadcast(this, 8801, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val triggerAt = System.currentTimeMillis() + delayMs
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                }
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {
@@ -342,19 +386,37 @@ class TransformForegroundService : Service() {
         } catch (_: Exception) {}
     }
 
+    private fun isWithinWindow(targetHHMM: String, windowMin: Int = 5): Boolean {
+        val parts = targetHHMM.split(":")
+        if (parts.size != 2) return false
+        val th = parts[0].toIntOrNull() ?: return false
+        val tm = parts[1].toIntOrNull() ?: return false
+        val targetTotal = th * 60 + tm
+        val cal = Calendar.getInstance()
+        val nowTotal = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return nowTotal in targetTotal..(targetTotal + windowMin)
+    }
+
+    private fun isAccessibilityRunning(): Boolean {
+        return try {
+            val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+            enabled.contains(packageName)
+        } catch (_: Exception) { false }
+    }
+
     private fun checkAllSchedules() {
         val nowHM = SimpleDateFormat("HH:mm", Locale.US).format(Date())
 
         // 1. MANDATORY 6-MONTH CHALLENGE POP-UP AT 10:00 AM & 6:00 PM EVERY DAY!
         if (store.isChallengePopupEnabled()) {
-            if (nowHM == "10:00" && !store.hasTriggerFired("challenge_1000")) {
+            if (isWithinWindow("10:00", 5) && !store.hasTriggerFired("challenge_1000")) {
                 store.markTriggerFired("challenge_1000")
                 VibrationHelper.strongAlert(this)
                 val i = Intent(this, ChallengePopupActivity::class.java).putExtra("slot", "10:00 AM MORNING CHECK")
                 fireReliablePopup(i, 9001, "⚡ 6-Month Challenge (10:00 AM)", "Day ${store.getChallengeDay()}/180 — Tap to Lock In!")
                 return
             }
-            if (nowHM == "18:00" && !store.hasTriggerFired("challenge_1800")) {
+            if (isWithinWindow("18:00", 5) && !store.hasTriggerFired("challenge_1800")) {
                 store.markTriggerFired("challenge_1800")
                 VibrationHelper.strongAlert(this)
                 val i = Intent(this, ChallengePopupActivity::class.java).putExtra("slot", "6:00 PM EVENING CHECK")
@@ -368,7 +430,7 @@ class TransformForegroundService : Service() {
             val dTimes = store.getDreamPopupTimes()
             dTimes.forEachIndexed { idx, tStr ->
                 val tag = "dream_slot_${idx}_$tStr"
-                if (nowHM == tStr && !store.hasTriggerFired(tag)) {
+                if (isWithinWindow(tStr, 5) && !store.hasTriggerFired(tag)) {
                     store.markTriggerFired(tag)
                     VibrationHelper.strongAlert(this)
                     val i = Intent(this, DreamPopupActivity::class.java).putExtra("slot", "DREAM CHECK #${idx + 1} ($tStr)")
@@ -382,7 +444,7 @@ class TransformForegroundService : Service() {
         for (rem in store.getMediaReminders()) {
             if (!rem.enabled) continue
             val tag = "mrem_${rem.id}_${rem.timeHHMM}"
-            if (rem.timeHHMM == nowHM && !store.hasTriggerFired(tag)) {
+            if (isWithinWindow(rem.timeHHMM, 5) && !store.hasTriggerFired(tag)) {
                 store.markTriggerFired(tag)
                 if (!rem.repeatDaily) store.toggleMediaReminder(rem.id, false)
                 VibrationHelper.strongAlert(this)

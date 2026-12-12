@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="os_bg_obsidian">#05070E</color>
+    <color name="os_surface_card">#101624</color>
+    <color name="os_surface_elevated">#161F33</color>
+    <color name="os_stroke_subtle">#1E293B</color>
+
+    <color name="os_accent_gold">#F59E0B</color>
+    <color name="os_on_gold">#05070E</color>
+
+    <color name="os_state_emerald">#10B981</color>
+    <color name="os_state_emerald_bg">#1A10B981</color>
+    <color name="os_state_rose">#F43F5E</color>
+    <color name="os_state_rose_bg">#1AF43F5E</color>
+
+    <color name="os_text_primary">#F8FAFC</color>
+    <color name="os_text_secondary">#94A3B8</color>
+    <color name="os_text_muted">#64748B</color>
+</resources>

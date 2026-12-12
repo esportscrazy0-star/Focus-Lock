@@ -101,17 +101,13 @@ class TransformAccessibilityService : AccessibilityService() {
                         val activePkg = detectForegroundAppPkg()
                         if (activePkg.isNotBlank()) {
                             lastForegroundPkg = activePkg
-                            if (store.isInstagramPkg(activePkg)) {
-                                if (!store.isHardcoreActive() && !store.isInstaLockedBefore1PM() && !store.isInstaLimitReached()) {
-                                    store.addInstaUsedSec(2)
-                                }
-                            }
+                            // Insta time is counted solely by TransformForegroundService wall-clock engine (no double counting)
                             enforcePackage(activePkg)
                         }
                     }
                 }
             } catch (_: Exception) {}
-            handler.postDelayed(this, 2000L)
+            handler.postDelayed(this, 1000L)
         }
     }
 
@@ -119,7 +115,7 @@ class TransformAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         store = TransformStore(this)
         handler.removeCallbacks(watchdog)
-        handler.postDelayed(watchdog, 2000L)
+        handler.postDelayed(watchdog, 1000L)
     }
 
     override fun onDestroy() {
@@ -213,7 +209,7 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun triggerShield(pkg: String, title: String, subtitle: String, gateMode: String?) {
         val now = System.currentTimeMillis()
-        if (now - lastKickTs < 900L) return
+        if (now - lastKickTs < 500L) return
         lastForegroundPkg = ""
         lastKickTs = now
 

@@ -66,4 +66,20 @@ class HeatmapView @JvmOverloads constructor(
             }
         }
     }
+
+    data class WeeklyIdentityScorecard(val avgPct: Int, val greenDays: Int, val tier: String)
+
+    fun computeWeeklyScorecard(scores: List<Int>): WeeklyIdentityScorecard {
+        val last7 = scores.takeLast(7)
+        if (last7.isEmpty()) return WeeklyIdentityScorecard(0, 0, "INITIATE")
+        val avg = last7.average().toInt()
+        val greens = last7.count { it >= 80 }
+        val tier = when {
+            greens >= 6 && avg >= 85 -> "ELITE OPERATOR"
+            greens >= 4 && avg >= 70 -> "LOCKED IN"
+            greens >= 2 -> "BUILDING MOMENTUM"
+            else -> "RESET & RECOMMIT"
+        }
+        return WeeklyIdentityScorecard(avg, greens, tier)
+    }
 }
