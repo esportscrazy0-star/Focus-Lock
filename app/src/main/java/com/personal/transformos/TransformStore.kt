@@ -838,6 +838,66 @@ class TransformStore(context: Context) {
 
     fun getPrefs(): SharedPreferences = prefs
 
+
+    // ── SELF VIDEO RECORDING CHECK-IN (DEFAULT 6x/DAY, CUSTOMIZABLE) ─────────
+    fun isSelfVideoEnabled(): Boolean = prefs.getBoolean("self_video_enabled", true)
+    fun setSelfVideoEnabled(v: Boolean) = prefs.edit().putBoolean("self_video_enabled", v).apply()
+
+    fun getSelfVideoTimes(): List<String> {
+        val def = "09:15,12:00,14:30,17:00,20:00,22:30"
+        val raw = prefs.getString("self_video_times", def) ?: def
+        val parts = raw.split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
+        return if (parts.isNotEmpty()) parts.take(12) else listOf("09:15", "12:00", "14:30", "17:00", "20:00", "22:30")
+    }
+
+    fun setSelfVideoTimes(times: List<String>) {
+        val clean = times.map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }.take(12)
+        if (clean.isNotEmpty()) {
+            prefs.edit().putString("self_video_times", clean.joinToString(",")).apply()
+        }
+    }
+
+    fun getSelfVideoPrompt(): String = prefs.getString(
+        "self_video_prompt",
+        "Camera-r samne bolo Aman: Ekhon porjonto sara din ki korle? Kothay time waste korle, ar porer 2 ghontay ki complete korbe?"
+    ) ?: ""
+
+    fun setSelfVideoPrompt(msg: String) {
+        if (msg.isNotBlank()) prefs.edit().putString("self_video_prompt", msg.trim()).apply()
+    }
+
+    fun getSelfVideoRecords(): JSONArray {
+        val raw = prefs.getString("self_video_logs_json", "[]") ?: "[]"
+        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+
+    fun addSelfVideoRecord(filePath: String, slot: String) {
+        val arr = getSelfVideoRecords()
+        val nowTime = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+        val obj = JSONObject().apply {
+            put("date", todayKey())
+            put("time", nowTime)
+            put("day", getChallengeDay())
+            put("slot", slot)
+            put("path", filePath)
+        }
+        val next = JSONArray()
+        next.put(obj)
+        val limit = arr.length().coerceAtMost(199)
+        for (i in 0 until limit) next.put(arr.getJSONObject(i))
+        prefs.edit().putString("self_video_logs_json", next.toString()).apply()
+    }
+
+    fun getSelfVideosTodayCount(): Int {
+        val today = todayKey()
+        val arr = getSelfVideoRecords()
+        var cnt = 0
+        for (i in 0 until arr.length()) {
+            if (arr.optJSONObject(i)?.optString("date") == today) cnt++
+        }
+        return cnt
+    }
+
     // ── Triggers & API Keys (Gemini + ElevenLabs) ───────────────────────────
     fun hasTriggerFired(tag: String): Boolean { ensureInitializedAndRollover(); return (prefs.getStringSet("fired_triggers", emptySet()) ?: emptySet()).contains(tag) }
     fun markTriggerFired(tag: String) {

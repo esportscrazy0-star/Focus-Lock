@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 22
-        versionName = "4.9-CleanMind"
+        versionCode = 24
+        versionName = "5.1-SelfVideoDiary"
     }
 
     signingConfigs {

@@ -41,8 +41,14 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
-
-                <activity
+        <activity
+            android:name=".SelfVideoPopupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+        <activity
             android:name=".DreamPopupActivity"
             android:exported="false"
             android:excludeFromRecents="true"

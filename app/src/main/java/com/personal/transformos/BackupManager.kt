@@ -1,6 +1,11 @@
 package com.personal.transformos
 
+import android.content.ContentValues
 import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
 import android.util.Base64
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -125,6 +130,74 @@ object BackupManager {
             importBackupJson(context, plain)
         } catch (_: Exception) {
             false to "Wrong password or corrupted encrypted backup."
+        }
+    }
+
+    private const val AUTO_BACKUP_FILENAME = "TransformationOS_AutoBackup_Latest.json"
+
+    fun getLastAutoBackupLabel(context: Context): String {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val ts = prefs.getString("last_auto_backup_ts", "") ?: ""
+        return if (ts.isBlank()) "Pending (runs today)" else ts
+    }
+
+    /**
+     * Runs silently once per day. Dynamically backs up ALL current and future TransformStore keys
+     * into Downloads/TransformationOS_AutoBackup_Latest.json (overwrites 1 file -> zero storage bloat, survives uninstall).
+     */
+    fun runDailyAutoBackupIfNeeded(context: Context, force: Boolean = false): Boolean {
+        return try {
+            val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            val lastDate = prefs.getString("last_auto_backup_date", "") ?: ""
+            if (!force && lastDate == today) return false
+
+            val json = exportBackupJson(context)
+            val ok = writeAutoBackupToDownloads(context, json)
+            if (ok) {
+                val nowTs = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())
+                prefs.edit()
+                    .putString("last_auto_backup_date", today)
+                    .putString("last_auto_backup_ts", nowTs)
+                    .apply()
+            }
+            ok
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun writeAutoBackupToDownloads(context: Context, jsonContent: String): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = context.contentResolver
+                // Delete previous auto-backup owned by this app so only 1 clean latest file exists
+                try {
+                    resolver.delete(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        "${MediaStore.Downloads.DISPLAY_NAME} = ?",
+                        arrayOf(AUTO_BACKUP_FILENAME)
+                    )
+                } catch (_: Exception) {}
+
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, AUTO_BACKUP_FILENAME)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+                resolver.openOutputStream(uri)?.use { out ->
+                    out.write(jsonContent.toByteArray(Charsets.UTF_8))
+                }
+                true
+            } else {
+                val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
+                val f = File(dir, AUTO_BACKUP_FILENAME)
+                f.writeText(jsonContent, Charsets.UTF_8)
+                true
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 }

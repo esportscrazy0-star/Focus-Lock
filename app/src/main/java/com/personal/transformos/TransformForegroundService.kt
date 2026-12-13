@@ -405,6 +405,8 @@ class TransformForegroundService : Service() {
     }
 
     private fun checkAllSchedules() {
+        // 0. DAILY SILENT AUTO-BACKUP (1x/day -> Downloads/TransformationOS_AutoBackup_Latest.json)
+        try { BackupManager.runDailyAutoBackupIfNeeded(this) } catch (_: Exception) {}
         val nowHM = SimpleDateFormat("HH:mm", Locale.US).format(Date())
 
         // 1. MANDATORY 6-MONTH CHALLENGE POP-UP AT 10:00 AM & 6:00 PM EVERY DAY!
@@ -435,6 +437,21 @@ class TransformForegroundService : Service() {
                     VibrationHelper.strongAlert(this)
                     val i = Intent(this, DreamPopupActivity::class.java).putExtra("slot", "DREAM CHECK #${idx + 1} ($tStr)")
                     fireReliablePopup(i, 9200 + idx, "💔 Aman — Maa-er Kosto & Video Target ($tStr)", store.getDreamPopupMessage().take(95))
+                    return
+                }
+            }
+        }
+
+        // 1C. SELF VIDEO RECORDING CHECK-IN (Default 6x/Day, Customizable!)
+        if (store.isSelfVideoEnabled()) {
+            val svTimes = store.getSelfVideoTimes()
+            svTimes.forEachIndexed { idx, tStr ->
+                val tag = "selfvid_slot_${idx}_$tStr"
+                if (isWithinWindow(tStr, 5) && !store.hasTriggerFired(tag)) {
+                    store.markTriggerFired(tag)
+                    VibrationHelper.strongAlert(this)
+                    val i = Intent(this, SelfVideoPopupActivity::class.java).putExtra("slot", "SELF VIDEO #${idx + 1} ($tStr)")
+                    fireReliablePopup(i, 9300 + idx, "🎥 Self Video Check-In #${idx + 1} ($tStr)", "Camera ON kore bolo ekhon porjonto sara din ki korle!")
                     return
                 }
             }

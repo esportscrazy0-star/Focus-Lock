@@ -63,6 +63,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var pbAstag: ProgressBar
     private lateinit var tvVideoTargetSummary: TextView
     private lateinit var tvDreamTimesSummary: TextView
+    private lateinit var tvSelfVideoTitle: TextView
+    private lateinit var tvSelfVideoSummary: TextView
     private lateinit var tvGymWeightStatus: TextView
     private lateinit var tvGymDaysProgress: TextView
     private lateinit var pbGymDays: ProgressBar
@@ -178,6 +180,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     etWorkLog.setText(store.getTodayWorkLog())
                     loadApps()
                     refreshUI()
+        Thread { BackupManager.runDailyAutoBackupIfNeeded(this) }.start()
                 }
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
@@ -239,6 +242,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         pbAstag = findViewById(R.id.pbAstag)
         tvVideoTargetSummary = findViewById(R.id.tvVideoTargetSummary)
         tvDreamTimesSummary = findViewById(R.id.tvDreamTimesSummary)
+        tvSelfVideoTitle = findViewById(R.id.tvSelfVideoTitle)
+        tvSelfVideoSummary = findViewById(R.id.tvSelfVideoSummary)
         tvGymWeightStatus = findViewById(R.id.tvGymWeightStatus)
         tvGymDaysProgress = findViewById(R.id.tvGymDaysProgress)
         pbGymDays = findViewById(R.id.pbGymDays)
@@ -527,6 +532,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<Button>(R.id.btnTestDreamPopup).setOnClickListener {
             startActivity(Intent(this, DreamPopupActivity::class.java).putExtra("slot", "TEST DREAM CHECK"))
         }
+        // Self Video Recording Check-In (6x/Day Customizable)
+        findViewById<Button>(R.id.btnRecordSelfVideoNow).setOnClickListener {
+            startActivity(Intent(this, SelfVideoPopupActivity::class.java).apply {
+                putExtra("slot", "MANUAL VIDEO CHECK-IN")
+                putExtra("manual_launch", true)
+            })
+        }
+        findViewById<Button>(R.id.btnViewSelfVideos).setOnClickListener { showSelfVideoVaultDialog() }
+        findViewById<Button>(R.id.btnEditSelfVideo).setOnClickListener { showSelfVideoCustomizerDialog() }
 
         // Gym Section: Default to today's day of week
         selectedGymDay = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
@@ -887,6 +901,79 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun showSelfVideoCustomizerDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
+        val etTimes = EditText(this).apply {
+            hint = "Comma-separated 24h HH:mm (e.g. 09:15,12:00,14:30,17:00,20:00,22:30)"
+            setText(store.getSelfVideoTimes().joinToString(","))
+        }
+        val etPrompt = EditText(this).apply {
+            hint = "Popup question / prompt"
+            minLines = 3
+            setText(store.getSelfVideoPrompt())
+        }
+        val cbOn = CheckBox(this).apply {
+            text = "Enable Daily Self-Video Check-In Pop-ups"
+            isChecked = store.isSelfVideoEnabled()
+        }
+        val btnTestPop = Button(this).apply {
+            text = "▶ Test Self-Video Pop-up + Vibration"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, SelfVideoPopupActivity::class.java).putExtra("slot", "TEST VIDEO POP-UP"))
+            }
+        }
+        lay.addView(TextView(this).apply { text = "Daily Pop-up Times (24h HH:mm — add 1 to 12 times):" }); lay.addView(etTimes)
+        lay.addView(TextView(this).apply { text = "Camera Prompt Message:" }); lay.addView(etPrompt)
+        lay.addView(cbOn); lay.addView(btnTestPop)
+
+        val scroll = ScrollView(this).apply { addView(lay) }
+        AlertDialog.Builder(this)
+            .setTitle("🎥 Customize Self-Video Check-Ins")
+            .setView(scroll)
+            .setPositiveButton("Save") { _, _ ->
+                val parsed = etTimes.text.toString().split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
+                if (parsed.isNotEmpty()) store.setSelfVideoTimes(parsed)
+                store.setSelfVideoPrompt(etPrompt.text.toString())
+                store.setSelfVideoEnabled(cbOn.isChecked)
+                Toast.makeText(this, "✅ Self-Video Schedule Saved (${store.getSelfVideoTimes().size}x/day)!", Toast.LENGTH_SHORT).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showSelfVideoVaultDialog() {
+        val arr = store.getSelfVideoRecords()
+        if (arr.length() == 0) {
+            Toast.makeText(this, "Ekhono kono self-video record kora hoyni! '🎥 Record' tap koro.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = Array(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            "🎬 Day ${o.optInt("day")} • ${o.optString("date")} ${o.optString("time")} (${o.optString("slot")})"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("📂 My Self-Video Diary (${arr.length()} videos)")
+            .setItems(labels) { _, which ->
+                val path = arr.getJSONObject(which).optString("path")
+                val f = java.io.File(path)
+                if (f.exists()) {
+                    try {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(this, "${packageName}.fileprovider", f)
+                        val playIntent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "video/mp4")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(playIntent)
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Gallery -> Movies/TransformationOS_Diary te dekhte paro.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    Toast.makeText(this, "Video file Gallery -> Movies/TransformationOS_Diary te check koro.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Close", null).show()
+    }
+
     private fun showDreamPopupCustomizerDialog() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
         val etLong = EditText(this).apply { hint = "Weekly Long Videos Target (e.g. 2)"; setText(store.getWeeklyLongTarget().toString()) }
@@ -1140,7 +1227,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val btnOtaUpdate = Button(this).apply { text = "🔄 1-CLICK UPDATE APP (AUTO-DOWNLOAD)" }
         btnOtaUpdate.setOnClickListener { AppUpdater.checkAndInstallUpdate(this) }
 
-        lay.addView(btnOtaUpdate); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
+        val tvAutoBk = TextView(this).apply {
+            text = "🛡️ Daily Auto-Backup: ON (Downloads)\nLast Auto-Backup: ${BackupManager.getLastAutoBackupLabel(this@MainActivity)}"
+            setPadding(8, 12, 8, 12)
+            textSize = 12f
+        }
+        lay.addView(btnOtaUpdate); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
 
         val scrollWrap = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
@@ -1242,6 +1334,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         pbAstag.progress = astag.coerceAtMost(1000)
         tvVideoTargetSummary.text = "Weekly: Long ${store.getWeeklyLongDone()}/${store.getWeeklyLongTarget()}  •  Short ${store.getWeeklyShortDone()}/${store.getWeeklyShortTarget()}"
         tvDreamTimesSummary.text = "6x Pop-ups: ${store.getDreamPopupTimes().joinToString(", ")} (${if (store.isDreamPopupsEnabled()) "ON" else "OFF"})"
+        val svTimes = store.getSelfVideoTimes()
+        val svToday = store.getSelfVideosTodayCount()
+        tvSelfVideoTitle.text = "🎥 SELF VIDEO DIARY (${svTimes.size}x/DAY POP-UP)"
+        tvSelfVideoSummary.text = "Today: $svToday / ${svTimes.size} recorded • ${svTimes.joinToString(", ")} (${if (store.isSelfVideoEnabled()) "ON" else "OFF"})"
         renderGymTab()
         TransformWidgetProvider.updateAll(this)
         notifyHudService()
