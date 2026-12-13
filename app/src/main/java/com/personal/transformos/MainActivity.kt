@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     // TAB 2: SHIELD
     private lateinit var tvShieldHealth: TextView
     private lateinit var btnFixBlocker: Button
+    private lateinit var btnToggleDnsLock: Button
     private lateinit var tvInstaStats: TextView
     private lateinit var sbInstaLimit: SeekBar
     private lateinit var tvHardcoreStatus: TextView
@@ -289,6 +290,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         tvShieldHealth = findViewById(R.id.tvShieldHealth)
         btnFixBlocker = findViewById(R.id.btnFixBlocker)
+        btnToggleDnsLock = findViewById(R.id.btnToggleDnsLock)
         tvInstaStats = findViewById(R.id.tvInstaStats)
         sbInstaLimit = findViewById(R.id.sbInstaLimit)
         tvHardcoreStatus = findViewById(R.id.tvHardcoreStatus)
@@ -365,6 +367,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         // ── TAB 2: SHIELD (Instagram 45m/60m Cap, Hardcore, App Blocker) ─────
         btnFixBlocker.setOnClickListener { showPermissionsWizard() }
+        btnToggleDnsLock.setOnClickListener {
+            if (!store.isDnsGuardLocked()) {
+                AlertDialog.Builder(this)
+                    .setTitle("🔒 Lock Private DNS Settings?")
+                    .setMessage("Age phone-er Settings -> Private DNS-e 'family.cloudflare-dns.com' save kore nao.\n\nLock ON korle tumi ar kokhono Private DNS screen khule DNS bondho korte parbe na!")
+                    .setPositiveButton("🔒 LOCK PRIVATE DNS") { _, _ ->
+                        store.setDnsGuardLocked(true)
+                        VibrationHelper.success(this)
+                        Toast.makeText(this, "🔒 Private DNS Settings LOCKED! Ar bondho kora jabe na.", Toast.LENGTH_LONG).show()
+                        refreshUI()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            } else {
+                Toast.makeText(this, "🔒 Private DNS Lock is PERMANENTLY ACTIVE! (Zero Bypass)", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         // SeekBar 5..60 minutes (HARD MAX 60m — NEVER above 1 Hour!)
         sbInstaLimit.max = TransformStore.INSTA_HARD_MAX_MIN - TransformStore.INSTA_MIN_LIMIT_MIN
@@ -1364,6 +1383,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val okCnt = listOf(acc, ov, bat, adm).count { it }
         tvShieldHealth.text = "Shield Power: $okCnt/4  •  Acc:${if (acc) "✓" else "✗"}  Overlay:${if (ov) "✓" else "✗"}  Bat:${if (bat) "✓" else "✗"}  Admin:${if (adm) "✓" else "✗"}"
         btnFixBlocker.text = if (okCnt == 4) "All 4 Shields Active ✓" else "FIX BLOCKER ($okCnt/4) →"
+        btnToggleDnsLock.text = if (store.isDnsGuardLocked()) "🔒 Private DNS Lock: ACTIVE (Zero Bypass ✓)" else "🔓 Lock Private DNS Settings (Set Cloudflare First)"
 
         val instaLim = store.getInstaDailyLimitMin()
         val lockTag = if (store.isInstaLockedBefore1PM()) "🔒 LOCKED <1PM" else "OPEN"

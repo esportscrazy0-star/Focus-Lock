@@ -191,7 +191,8 @@ object AiGatekeeperEngine {
     fun evaluateAppUnlock(mode: String, appName: String, reason: String, store: TransformStore): GateDecision {
         val clean = reason.trim()
         val low = clean.lowercase()
-        if (clean.length < 8) return GateDecision(false, "Eto chhoto karon cholbe na! Ki kaj korbe seta clear likho (min 8 chars).")
+        if (clean.length < 18) return GateDecision(false, "Eto chhoto ba vague karon cholbe na! Exact kon kaj korbe seta detail-e likho (min 18 chars).")
+        if (store.getPastExcuses().contains(low)) return GateDecision(false, "Aaj ei eki karon ageo diyecho! Repeat excuse REJECTED.")
         if (weakExcuses.any { low.contains(it) } && workKeywords.none { low.contains(it) }) {
             return GateDecision(false, "REJECTED! 6-Month Transformation cholche — timepass ba mindless scrolling-er jonno lock khulbe na!")
         }
@@ -199,17 +200,17 @@ object AiGatekeeperEngine {
         val apiKey = store.getGeminiKey()
         if (apiKey.isNotBlank()) {
             val extraRule = if (mode == "EMERGENCY_INSTA") {
-                "This is a 5-minute INSTAGRAM UNLOCK. APPROVE if the user gives ANY genuine productive, creative, learning, self-improvement, vocal/tongue-twister practice, content creation, client DM, business, study, or family reason. REJECT ONLY if it is pure boredom, timepass, or mindless scrolling."
+                "This is a STRICT 5-minute INSTAGRAM UNLOCK. Default to REJECT. REJECT any vague, lazy, or generic reason (like 'kaj ache', 'practice korbo', 'check korbo', 'just 5 min', 'bored'). APPROVE ONLY if the user clearly specifies an exact, concrete productive task (e.g., specific client/business DM reply, uploading/checking a specific video/post, or specific vocal/tongue-twister practice with a clear goal)."
             } else if (mode == "REMOVE_APP") {
-                "For REMOVE_APP (turning off blocker), be strict and approve only for clear work/necessity."
+                "For REMOVE_APP (turning off blocker), be ultra-strict and reject unless there is a critical, unavoidable work necessity."
             } else {
-                "APPROVE for any genuine productive, learning, practice, content, or necessary task. REJECT only pure timepass/boredom."
+                "Default to REJECT. Approve ONLY for a specific, concrete, verifiable productive or urgent task. Reject vague or casual excuses."
             }
             val sys = """
-                You are a Smart, Fair 6-Month Personal Transformation Gatekeeper AI.
-                $extraRule
+                You are a STRICT Anti-Yes-Man 6-Month Personal Transformation Gatekeeper AI.
+                Never let the user fool you with vague excuses. $extraRule
                 Reply ONLY in valid JSON (no markdown):
-                {"approved": true/false, "reply": "short Banglish response max 2 sentences"}
+                {"approved": true/false, "reply": "strict Banglish response max 2 sentences"}
             """.trimIndent()
             val prompt = "MODE: $mode\nAPP: $appName\nDAY: ${store.getChallengeDay()}/180\nTODAY PROGRESS: ${store.getDailyProgressPct()}%\nUSER REASON: $clean"
             val (raw, _) = callGeminiDetailed(apiKey, sys, prompt, 180)
@@ -229,7 +230,7 @@ object AiGatekeeperEngine {
         }
 
         val words = clean.split(Regex("\\s+")).size
-        return if (workKeywords.any { low.contains(it) } && words >= 2) {
+        return if (workKeywords.any { low.contains(it) } && words >= 4) {
             store.addPastExcuse(clean)
             val waitSec = when (mode) { "REMOVE_APP" -> 60; "EMERGENCY_INSTA" -> 25; else -> 30 }
             GateDecision(true, "Strict Gatekeeper Approved: Valid kajer karon. Countdown shesh holei khulbe!", waitSec)

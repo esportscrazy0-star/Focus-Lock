@@ -46,9 +46,12 @@ class TransformAccessibilityService : AccessibilityService() {
         "xxxvideo", "xxxvideos", "desi sex", "desisex", "antarvasna",
         "freesex", "livejasmin", "stripchat", "hentaihaven", "nhentai",
         "rule34", "porntrex", "daftsex", "txxx", "vporn", "fuq.com",
-        "ixxx", "thumbzilla", "drtuber", "sunporno", "porndoe",
+        "ixxx", "thumbzilla", "drtuber", "sunporno", "porndoe", "redwap",
+        "fsiblog", "kamababa", "indianpornvideos", "desipapa", "masahub",
         "watch porn", "free porn", "hd porn", "indian porn", "bengali sex",
         "mms leak", "nude video", "hot xxx", "sexy video xxx", "bhabhi sex",
+        "sex video", "blue film", "chudai", "hot sex", "nude girl", "nude girls",
+        "boobs", "pussy", "blowjob", "handjob", "milf", "nsfw", "erotic",
         "xhamster19", "xhamster42", "xnxx2", "xnxx3", "xvideos2", "xvideos3",
         "porn", "xxx", "hentai"
     )
@@ -155,7 +158,9 @@ class TransformAccessibilityService : AccessibilityService() {
 
         // UNIVERSAL INSTANT TYPING / SEARCH CATCH (ALL Apps: Google, Chrome, X, Reddit, Telegram, Insta, etc.)
         if (!evPkg.isNullOrBlank() && !isIgnoredPkg(evPkg) && !settingsPackages.contains(evPkg)) {
-            val evText = ((event.text?.joinToString(" ") ?: "") + " " + (event.contentDescription ?: "")).lowercase()
+            val srcText = try { event.source?.text?.toString() ?: "" } catch (_: Exception) { "" }
+            val srcDesc = try { event.source?.contentDescription?.toString() ?: "" } catch (_: Exception) { "" }
+            val evText = ((event.text?.joinToString(" ") ?: "") + " " + (event.contentDescription ?: "") + " " + srcText + " " + srcDesc).lowercase()
             if (evText.isNotBlank() && adultKeywords.any { evText.contains(it) }) {
                 blockPornNow()
                 return
@@ -191,12 +196,17 @@ class TransformAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. ANTI-UNINSTALL GUARD (Normal Settings stays open; only tamper with THIS app is blocked)
+        // 2. ANTI-UNINSTALL GUARD + PRIVATE DNS LOCK (Normal Settings stays open; tamper or Private DNS blocked)
         if (settingsPackages.contains(pkg)) {
             val settingsRoot = activeRoot ?: rootInActiveWindow
-            if (settingsRoot != null && isTamperingWithThisApp(settingsRoot)) {
-                VibrationHelper.strongAlert(this)
-                kickHome("Transformation OS Anti-Uninstall Guard Active!")
+            if (settingsRoot != null) {
+                if (isTamperingWithThisApp(settingsRoot)) {
+                    VibrationHelper.strongAlert(this)
+                    kickHome("Transformation OS Anti-Uninstall Guard Active!")
+                } else if (store.isDnsGuardLocked() && isOpeningPrivateDns(settingsRoot)) {
+                    VibrationHelper.strongAlert(this)
+                    kickHome("🔒 Private DNS Locked by Transformation OS! Cannot disable DNS.")
+                }
             }
             return
         }
@@ -382,15 +392,26 @@ class TransformAccessibilityService : AccessibilityService() {
     }
 
     private fun hasAdultContent(node: AccessibilityNodeInfo?, depth: Int): Boolean {
-        if (node == null || depth > 18) return false
+        if (node == null || depth > 28) return false
         val t = node.text?.toString()?.lowercase() ?: ""
         val d = node.contentDescription?.toString()?.lowercase() ?: ""
+        val h = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) (node.hintText?.toString()?.lowercase() ?: "") else ""
+        val p = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) (node.paneTitle?.toString()?.lowercase() ?: "") else ""
         if (t.isNotEmpty() && adultKeywords.any { t.contains(it) }) return true
         if (d.isNotEmpty() && adultKeywords.any { d.contains(it) }) return true
+        if (h.isNotEmpty() && adultKeywords.any { h.contains(it) }) return true
+        if (p.isNotEmpty() && adultKeywords.any { p.contains(it) }) return true
         for (i in 0 until node.childCount) {
             if (hasAdultContent(node.getChild(i), depth + 1)) return true
         }
         return false
+    }
+
+    private fun isOpeningPrivateDns(root: AccessibilityNodeInfo): Boolean {
+        val texts = mutableListOf<String>()
+        collectTexts(root, 0, texts)
+        val joined = texts.joinToString(" ")
+        return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns")
     }
 
     private fun isTamperingWithThisApp(root: AccessibilityNodeInfo): Boolean {

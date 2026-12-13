@@ -421,6 +421,9 @@ class TransformStore(context: Context) {
     fun setHardcoreUntil(ts: Long) = prefs.edit().putLong("hardcore_until", ts).apply()
     fun isHardcoreActive(): Boolean = System.currentTimeMillis() < getHardcoreUntil()
 
+    fun isDnsGuardLocked(): Boolean = prefs.getBoolean("dns_guard_locked", false)
+    fun setDnsGuardLocked(v: Boolean) = prefs.edit().putBoolean("dns_guard_locked", v).apply()
+
     fun getPornBlocksToday(): Int { ensureInitializedAndRollover(); return prefs.getInt("porn_blocks_today", 0) }
     fun incPornBlocks() { ensureInitializedAndRollover(); prefs.edit().putInt("porn_blocks_today", getPornBlocksToday() + 1).apply() }
 
