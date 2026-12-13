@@ -55,6 +55,7 @@ class TransformForegroundService : Service() {
     private var lastUsageKickTs = 0L
     private var lastUsagePkg = ""
     private var lastInstaTickMs = 0L
+    private var lastInstaSyncMs = 0L
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -114,6 +115,48 @@ class TransformForegroundService : Service() {
         } catch (_: Exception) { "" }
     }
 
+    private fun syncExactDailyInstaUsage(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastInstaSyncMs < 5_000L) return
+        lastInstaSyncMs = now
+        try {
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
+            val cal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val startOfDay = cal.timeInMillis
+            val events = usm.queryEvents(startOfDay, now) ?: return
+            val ev = UsageEvents.Event()
+            var totalMs = 0L
+            var sessionStart = 0L
+            while (events.hasNextEvent()) {
+                events.getNextEvent(ev)
+                val p = ev.packageName ?: continue
+                if (!store.isInstagramPkg(p)) continue
+                @Suppress("DEPRECATION")
+                when (ev.eventType) {
+                    UsageEvents.Event.ACTIVITY_RESUMED, UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                        if (sessionStart == 0L) sessionStart = ev.timeStamp
+                    }
+                    UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.MOVE_TO_BACKGROUND -> {
+                        if (sessionStart > 0L && ev.timeStamp >= sessionStart) {
+                            totalMs += (ev.timeStamp - sessionStart)
+                        }
+                        sessionStart = 0L
+                    }
+                }
+            }
+            if (sessionStart > 0L && now >= sessionStart) {
+                totalMs += (now - sessionStart)
+            }
+            val exactSec = (totalMs / 1000L).toInt()
+            if (exactSec > 0) store.syncInstaUsedSec(exactSec)
+        } catch (_: Exception) {}
+    }
+
     private fun enforceViaUsageEngine(pkg: String) {
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
 
@@ -122,6 +165,7 @@ class TransformForegroundService : Service() {
         if (!isInsta && !isBlocked) return
 
         if (isInsta) {
+            syncExactDailyInstaUsage()
             if (store.isHardcoreActive()) {
                 kickViaUsageEngine(pkg, null, "HARDCORE MODE ACTIVE")
                 return

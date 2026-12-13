@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 24
-        versionName = "5.1-SelfVideoDiary"
+        versionCode = 25
+        versionName = "5.2-ExactInstaSync"
     }
 
     signingConfigs {

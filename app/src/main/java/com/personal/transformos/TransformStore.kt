@@ -45,7 +45,7 @@ class TransformStore(context: Context) {
     companion object {
         const val INSTA_DEFAULT_LIMIT_MIN = 45
         const val INSTA_HARD_MAX_MIN = 60 // NEVER allowed above 1 hour!
-        const val INSTA_MIN_LIMIT_MIN = 5
+        const val INSTA_MIN_LIMIT_MIN = 0
         const val GLASS_ML = 250
         const val CHALLENGE_DAYS = 180
         const val WEAKNESS_KILL_DAYS = 7
@@ -384,7 +384,14 @@ class TransformStore(context: Context) {
         ensureInitializedAndRollover()
         prefs.edit().putInt("insta_used_sec", getInstaUsedSec() + sec).apply()
     }
-    fun isInstaLimitReached(): Boolean = getInstaUsedSec() >= getInstaDailyLimitMin() * 60
+    fun syncInstaUsedSec(exactSec: Int) {
+        ensureInitializedAndRollover()
+        val cur = getInstaUsedSec()
+        if (exactSec > cur) {
+            prefs.edit().putInt("insta_used_sec", exactSec).apply()
+        }
+    }
+    fun isInstaLimitReached(): Boolean = getInstaDailyLimitMin() <= 0 || getInstaUsedSec() >= getInstaDailyLimitMin() * 60
     // PERMANENT UNCHANGEABLE RULE: Instagram is ALWAYS locked before 1:00 PM (13:00)!
     fun isInstaLockedBefore1PM(): Boolean = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 13
     fun getInstaEmergencyUnlockUntil(): Long = prefs.getLong("insta_emergency_until", 0L)

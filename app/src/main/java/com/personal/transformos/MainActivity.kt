@@ -383,6 +383,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         })
 
+        findViewById<Button>(R.id.btnInsta0).setOnClickListener { setInstaPreset(0) }
         findViewById<Button>(R.id.btnInsta20).setOnClickListener { setInstaPreset(20) }
         findViewById<Button>(R.id.btnInsta30).setOnClickListener { setInstaPreset(30) }
         findViewById<Button>(R.id.btnInsta45).setOnClickListener { setInstaPreset(45) }
