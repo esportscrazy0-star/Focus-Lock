@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 25
-        versionName = "5.2-ExactInstaSync"
+        versionCode = 26
+        versionName = "5.3-UniversalPornAndSmartGate"
     }
 
     signingConfigs {

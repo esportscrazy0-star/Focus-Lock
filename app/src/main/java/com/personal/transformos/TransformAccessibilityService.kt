@@ -153,10 +153,10 @@ class TransformAccessibilityService : AccessibilityService() {
             lastForegroundPkg = evPkg!!
         }
 
-        // INSTANT INCOGNITO / TYPING CATCH: check event.text before page even loads!
-        if (!evPkg.isNullOrBlank() && isBrowserPkg(evPkg)) {
-            val evText = (event.text?.joinToString(" ") ?: "").lowercase()
-            if (evText.isNotEmpty() && adultKeywords.any { evText.contains(it) }) {
+        // UNIVERSAL INSTANT TYPING / SEARCH CATCH (ALL Apps: Google, Chrome, X, Reddit, Telegram, Insta, etc.)
+        if (!evPkg.isNullOrBlank() && !isIgnoredPkg(evPkg) && !settingsPackages.contains(evPkg)) {
+            val evText = ((event.text?.joinToString(" ") ?: "") + " " + (event.contentDescription ?: "")).lowercase()
+            if (evText.isNotBlank() && adultKeywords.any { evText.contains(it) }) {
                 blockPornNow()
                 return
             }
@@ -168,22 +168,23 @@ class TransformAccessibilityService : AccessibilityService() {
     }
 
     private fun enforcePackage(pkg: String, activeRoot: AccessibilityNodeInfo?) {
-        // 1. PERMANENT PORN BLOCKER (Incognito-Proof: scans all browser windows + URL bar + hintText!)
-        if (isBrowserPkg(pkg)) {
+        // 1. UNIVERSAL PERMANENT PORN BLOCKER (ALL Apps + Browsers + Incognito + Google Search + Social Apps!)
+        if (!isIgnoredPkg(pkg) && !settingsPackages.contains(pkg) && !pkg.contains("launcher")) {
             val rootsToScan = mutableListOf<AccessibilityNodeInfo>()
             if (activeRoot != null) rootsToScan.add(activeRoot)
             try {
                 windows?.forEach { w ->
                     if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
                         val r = w.root
-                        if (r != null && isBrowserPkg(r.packageName?.toString() ?: "")) {
+                        val rp = r?.packageName?.toString() ?: ""
+                        if (r != null && !isIgnoredPkg(rp) && !settingsPackages.contains(rp) && !rp.contains("launcher")) {
                             rootsToScan.add(r)
                         }
                     }
                 }
             } catch (_: Exception) {}
             for (r in rootsToScan) {
-                if (hasAdultUrlBar(r, pkg) || hasAdultContent(r, 0)) {
+                if ((isBrowserPkg(pkg) && hasAdultUrlBar(r, pkg)) || hasAdultContent(r, 0)) {
                     blockPornNow()
                     return
                 }

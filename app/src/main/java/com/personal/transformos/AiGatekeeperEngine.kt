@@ -21,7 +21,10 @@ object AiGatekeeperEngine {
     private val workKeywords = listOf(
         "client", "work", "kaj", "business", "urgent", "emergency", "reply", "dm",
         "upload", "post", "youtube", "channel", "sponsor", "payment", "family",
-        "maa", "baba", "tuition", "class", "study", "notes", "otp", "bank", "upi"
+        "maa", "baba", "tuition", "class", "study", "notes", "otp", "bank", "upi",
+        "practice", "tongue", "twister", "toung", "voice", "vocal", "speak", "speaking",
+        "video", "edit", "script", "record", "content", "learn", "tutorial", "gym",
+        "workout", "diet", "research", "project", "idea", "thumbnail"
     )
 
     private fun callOpenAiCompatible(urlStr: String, apiKey: String, model: String, sys: String, prompt: String, maxTokens: Int): Pair<String?, String> {
@@ -188,24 +191,25 @@ object AiGatekeeperEngine {
     fun evaluateAppUnlock(mode: String, appName: String, reason: String, store: TransformStore): GateDecision {
         val clean = reason.trim()
         val low = clean.lowercase()
-        if (clean.length < 15) return GateDecision(false, "Eto chhoto karon cholbe na! Specific, sotti kajer karon likho (min 15 chars).")
-        if (store.getPastExcuses().contains(low)) return GateDecision(false, "Aaj ei eki excuse ageo diyecho! Repeat excuse REJECTED.")
+        if (clean.length < 8) return GateDecision(false, "Eto chhoto karon cholbe na! Ki kaj korbe seta clear likho (min 8 chars).")
         if (weakExcuses.any { low.contains(it) } && workKeywords.none { low.contains(it) }) {
-            return GateDecision(false, "REJECTED! 6-Month Transformation cholche — timepass ba reels-er jonno lock khulbe na!")
+            return GateDecision(false, "REJECTED! 6-Month Transformation cholche — timepass ba mindless scrolling-er jonno lock khulbe na!")
         }
 
         val apiKey = store.getGeminiKey()
         if (apiKey.isNotBlank()) {
             val extraRule = if (mode == "EMERGENCY_INSTA") {
-                "This is an EMERGENCY INSTAGRAM UNLOCK (5 minutes only). Approve ONLY for genuine urgent client DM, business post, or real emergency. Reject boredom/scrolling strictly."
+                "This is a 5-minute INSTAGRAM UNLOCK. APPROVE if the user gives ANY genuine productive, creative, learning, self-improvement, vocal/tongue-twister practice, content creation, client DM, business, study, or family reason. REJECT ONLY if it is pure boredom, timepass, or mindless scrolling."
+            } else if (mode == "REMOVE_APP") {
+                "For REMOVE_APP (turning off blocker), be strict and approve only for clear work/necessity."
             } else {
-                "For REMOVE_APP (turning off blocker), be extra strict."
+                "APPROVE for any genuine productive, learning, practice, content, or necessary task. REJECT only pure timepass/boredom."
             }
             val sys = """
-                You are an Anti-Yes-Man 6-Month Personal Transformation Gatekeeper AI.
-                NEVER flatter or accept weak excuses. $extraRule
+                You are a Smart, Fair 6-Month Personal Transformation Gatekeeper AI.
+                $extraRule
                 Reply ONLY in valid JSON (no markdown):
-                {"approved": true/false, "reply": "sharp Banglish response max 2 sentences"}
+                {"approved": true/false, "reply": "short Banglish response max 2 sentences"}
             """.trimIndent()
             val prompt = "MODE: $mode\nAPP: $appName\nDAY: ${store.getChallengeDay()}/180\nTODAY PROGRESS: ${store.getDailyProgressPct()}%\nUSER REASON: $clean"
             val (raw, _) = callGeminiDetailed(apiKey, sys, prompt, 180)
@@ -225,7 +229,7 @@ object AiGatekeeperEngine {
         }
 
         val words = clean.split(Regex("\\s+")).size
-        return if (workKeywords.any { low.contains(it) } && words >= 4) {
+        return if (workKeywords.any { low.contains(it) } && words >= 2) {
             store.addPastExcuse(clean)
             val waitSec = when (mode) { "REMOVE_APP" -> 60; "EMERGENCY_INSTA" -> 25; else -> 30 }
             GateDecision(true, "Strict Gatekeeper Approved: Valid kajer karon. Countdown shesh holei khulbe!", waitSec)
