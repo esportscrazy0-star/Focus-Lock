@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 35
-        versionName = "5.12-UnbreakableDnsGuard"
+        versionCode = 36
+        versionName = "5.13-LiveDnsCheck"
     }
 
     signingConfigs {
