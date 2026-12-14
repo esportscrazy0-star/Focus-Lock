@@ -37,11 +37,10 @@ class SelfVideoPopupActivity : AppCompatActivity() {
         val file = currentVideoFile
         if (result.resultCode == Activity.RESULT_OK && file != null && file.exists() && file.length() > 0L) {
             store.addSelfVideoRecord(file.absolutePath, currentSlot)
-            copyVideoToGallery(file)
             VibrationHelper.success(this)
             val done = store.getSelfVideosTodayCount()
             val target = store.getSelfVideoTimes().size
-            tvProgress.text = "✅ VIDEO SAVED! Recorded Today: $done / $target\n(Saved in Gallery -> Movies/TransformationOS_Diary)"
+            tvProgress.text = "✅ SAVED IN PRIVATE VAULT! Today: $done / $target\n(🔒 Hidden from Gallery — Only inside Transformation OS)"
             btnStartCam.text = "🎥 RECORD ANOTHER VIDEO"
             btnPlayLast.visibility = View.VISIBLE
             Toast.makeText(this, "✅ Self-Video Saved ($done/$target today)!", Toast.LENGTH_LONG).show()
@@ -102,7 +101,7 @@ class SelfVideoPopupActivity : AppCompatActivity() {
 
     private fun launchDirectVideoCamera() {
         try {
-            val dir = File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "SelfVideoDiary")
+            val dir = File(filesDir, "private_videos")
             if (!dir.exists()) dir.mkdirs()
             val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
             val outFile = File(dir, "Day${store.getChallengeDay()}_$stamp.mp4")

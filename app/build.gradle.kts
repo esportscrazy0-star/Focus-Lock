@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 37
-        versionName = "5.14-DualEngineDnsLock"
+        versionCode = 38
+        versionName = "5.15-PrivateVideoVault"
     }
 
     signingConfigs {

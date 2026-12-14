@@ -992,15 +992,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun showSelfVideoVaultDialog() {
         val arr = store.getSelfVideoRecords()
         if (arr.length() == 0) {
-            Toast.makeText(this, "Ekhono kono self-video record kora hoyni! '🎥 Record' tap koro.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Ekhono kono private self-video record kora hoyni! '🎥 Record' tap koro.", Toast.LENGTH_SHORT).show()
             return
         }
         val labels = Array(arr.length()) { i ->
             val o = arr.getJSONObject(i)
-            "🎬 Day ${o.optInt("day")} • ${o.optString("date")} ${o.optString("time")} (${o.optString("slot")})"
+            "🔒 Day ${o.optInt("day")} • ${o.optString("date")} ${o.optString("time")} (${o.optString("slot")})"
         }
         AlertDialog.Builder(this)
-            .setTitle("📂 My Self-Video Diary (${arr.length()} videos)")
+            .setTitle("🔒 Private Video Vault (${arr.length()} hidden videos)")
             .setItems(labels) { _, which ->
                 val path = arr.getJSONObject(which).optString("path")
                 val f = java.io.File(path)
@@ -1013,10 +1013,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         }
                         startActivity(playIntent)
                     } catch (_: Exception) {
-                        Toast.makeText(this, "Gallery -> Movies/TransformationOS_Diary te dekhte paro.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, "No video player found to open private video.", Toast.LENGTH_LONG).show()
                     }
                 } else {
-                    Toast.makeText(this, "Video file Gallery -> Movies/TransformationOS_Diary te check koro.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Video file not found in private vault.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNeutralButton("🧹 Hide Old Gallery Copies") { _, _ ->
+                try {
+                    val deleted = contentResolver.delete(
+                        android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        "${android.provider.MediaStore.Video.Media.RELATIVE_PATH} LIKE ?",
+                        arrayOf("%TransformationOS_Diary%")
+                    )
+                    Toast.makeText(this, "🧹 Removed $deleted video(s) from Gallery! App vault copies stay safe.", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Gallery -> Albums -> TransformationOS_Diary folder-ta delete kore dao.", Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton("Close", null).show()
