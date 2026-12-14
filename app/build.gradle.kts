@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 28
-        versionName = "5.5-DnsLockGuard"
+        versionCode = 29
+        versionName = "5.6-ReminderAmPm"
     }
 
     signingConfigs {

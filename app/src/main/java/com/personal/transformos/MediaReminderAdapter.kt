@@ -34,11 +34,24 @@ class MediaReminderAdapter(
         val item = items[pos]
         val icon = when (item.mediaType) { "VIDEO" -> "🎬"; "PHOTO" -> "🖼"; else -> "📝" }
         h.tvTitle.text = "$icon ${item.title}"
-        h.tvMeta.text = "⏰ ${item.timeHHMM}  •  ${if (item.repeatDaily) "Daily" else "Once"}  •  ${item.mediaType}"
+        h.tvMeta.text = "⏰ ${formatAmPm(item.timeHHMM)}  •  ${if (item.repeatDaily) "Daily" else "Once"}  •  ${item.mediaType}"
         h.sw.setOnCheckedChangeListener(null)
         h.sw.isChecked = item.enabled
         h.sw.setOnCheckedChangeListener { _, checked -> onToggle(item, checked) }
         h.btnPrev.setOnClickListener { onPreview(item) }
         h.btnDel.setOnClickListener { onDelete(item) }
+    }
+
+    private fun formatAmPm(hhmm: String): String {
+        val parts = hhmm.split(":")
+        val h24 = parts.getOrNull(0)?.toIntOrNull() ?: return hhmm
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: return hhmm
+        val amPm = if (h24 < 12) "AM" else "PM"
+        val h12 = when {
+            h24 == 0 -> 12
+            h24 > 12 -> h24 - 12
+            else -> h24
+        }
+        return String.format(java.util.Locale.US, "%02d:%02d %s", h12, m, amPm)
     }
 }

@@ -694,8 +694,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .setNegativeButton("Cancel", null).show()
     }
 
+    private fun format12HourAmPm(hour24: Int, minute: Int): String {
+        val amPm = if (hour24 < 12) "AM" else "PM"
+        val h12 = when {
+            hour24 == 0 -> 12
+            hour24 > 12 -> hour24 - 12
+            else -> hour24
+        }
+        return String.format(Locale.US, "%02d:%02d %s", h12, minute, amPm)
+    }
+
     private fun showAddMediaReminderDialog() {
-        var pickedTime = "10:00"
+        val nowCal = Calendar.getInstance()
+        var pickedHour = nowCal.get(Calendar.HOUR_OF_DAY)
+        var pickedMinute = nowCal.get(Calendar.MINUTE)
+        var pickedTime = String.format(Locale.US, "%02d:%02d", pickedHour, pickedMinute)
         var pickedType = "TEXT"
         var pickedUri = ""
         var repeatDaily = true
@@ -706,8 +719,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val tvAttached = TextView(this).apply { text = "Attachment: Text Only"; setPadding(0, 10, 0, 10) }
         val btnPhoto = Button(this).apply { text = "🖼 Attach Photo (Optional)" }
         val btnVideo = Button(this).apply { text = "🎬 Attach Video .mp4 (Optional)" }
-        val btnTime = Button(this).apply { text = "⏰ Time: $pickedTime (Tap to change)" }
+        val btnTime = Button(this).apply { text = "⏰ Time: ${format12HourAmPm(pickedHour, pickedMinute)} (Tap to change)" }
+        val btnAmPm = Button(this).apply { text = if (pickedHour < 12) "☀️ Currently: AM (Tap to switch PM)" else "🌙 Currently: PM (Tap to switch AM)" }
         val btnRepeat = Button(this).apply { text = "🔁 Repeat: Daily (Tap to toggle)" }
+
+        fun updateTimeLabels() {
+            pickedTime = String.format(Locale.US, "%02d:%02d", pickedHour, pickedMinute)
+            btnTime.text = "⏰ Time: ${format12HourAmPm(pickedHour, pickedMinute)} (Tap to change)"
+            btnAmPm.text = if (pickedHour < 12) "☀️ Currently: AM (Tap to switch PM)" else "🌙 Currently: PM (Tap to switch AM)"
+        }
 
         btnPhoto.setOnClickListener {
             pendingMediaType = "PHOTO"
@@ -727,9 +747,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         btnTime.setOnClickListener {
             TimePickerDialog(this, { _, h, m ->
-                pickedTime = String.format(Locale.US, "%02d:%02d", h, m)
-                btnTime.text = "⏰ Time: $pickedTime"
-            }, 10, 0, true).show()
+                pickedHour = h
+                pickedMinute = m
+                updateTimeLabels()
+            }, pickedHour, pickedMinute, false).show()
+        }
+        btnAmPm.setOnClickListener {
+            pickedHour = (pickedHour + 12) % 24
+            updateTimeLabels()
         }
         btnRepeat.setOnClickListener {
             repeatDaily = !repeatDaily
@@ -737,7 +762,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         lay.addView(etTitle); lay.addView(etNote); lay.addView(tvAttached)
-        lay.addView(btnPhoto); lay.addView(btnVideo); lay.addView(btnTime); lay.addView(btnRepeat)
+        lay.addView(btnPhoto); lay.addView(btnVideo); lay.addView(btnTime); lay.addView(btnAmPm); lay.addView(btnRepeat)
 
         AlertDialog.Builder(this)
             .setTitle("+ New Scheduled Media Reminder")
@@ -745,6 +770,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .setPositiveButton("SAVE REMINDER") { _, _ ->
                 store.addMediaReminder(etTitle.text.toString(), etNote.text.toString(), pickedType, pickedUri, pickedTime, repeatDaily)
                 VibrationHelper.success(this)
+                Toast.makeText(this, "✅ Reminder set for ${format12HourAmPm(pickedHour, pickedMinute)}!", Toast.LENGTH_SHORT).show()
                 refreshUI()
             }
             .setNegativeButton("Cancel", null).show()
