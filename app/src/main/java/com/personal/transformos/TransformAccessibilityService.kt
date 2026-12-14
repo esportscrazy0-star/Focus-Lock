@@ -409,14 +409,14 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun isOpeningPrivateDns(root: AccessibilityNodeInfo): Boolean {
         val texts = mutableListOf<String>()
-        collectTexts(root, 0, texts)
+        collectTexts(root, 0, texts); try { windows?.forEach { w -> w.root?.let { collectTexts(it, 0, texts) } } } catch (_: Exception) {}
         val joined = texts.joinToString(" ")
         return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns") || joined.contains("cloudflare") || joined.contains("hostname")
     }
 
     private fun isTamperingWithThisApp(root: AccessibilityNodeInfo): Boolean {
         val texts = mutableListOf<String>()
-        collectTexts(root, 0, texts)
+        collectTexts(root, 0, texts); try { windows?.forEach { w -> w.root?.let { collectTexts(it, 0, texts) } } } catch (_: Exception) {}
         val joined = texts.joinToString(" ")
         val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
         if (!mentionsApp) return false
@@ -425,7 +425,7 @@ class TransformAccessibilityService : AccessibilityService() {
     }
 
     private fun collectTexts(node: AccessibilityNodeInfo?, depth: Int, out: MutableList<String>) {
-        if (node == null || depth > 10 || out.size > 110) return
+        if (node == null || depth > 24 || out.size > 300) return
         node.text?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         node.contentDescription?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         for (i in 0 until node.childCount) collectTexts(node.getChild(i), depth + 1, out)
