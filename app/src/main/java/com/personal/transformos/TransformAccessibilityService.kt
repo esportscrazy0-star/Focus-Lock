@@ -174,15 +174,20 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun isPrivateDnsDisabled(): Boolean {
         return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && cm != null) {
+                val lp = cm.getLinkProperties(cm.activeNetwork)
+                val dnsHost = (lp?.privateDnsServerName ?: "").lowercase()
+                if (lp?.isPrivateDnsActive == true && (dnsHost.contains("cloudflare") || dnsHost.contains("adguard"))) {
+                    return false
+                }
+            }
             val mode = Settings.Global.getString(contentResolver, "private_dns_mode")?.lowercase() ?: ""
             val host = Settings.Global.getString(contentResolver, "private_dns_specifier")?.lowercase() ?: ""
-            when {
-                mode == "off" || mode == "opportunistic" -> true
-                mode == "hostname" && !host.contains("cloudflare") && !host.contains("adguard") -> true
-                else -> false
-            }
+            if (mode == "hostname" && (host.contains("cloudflare") || host.contains("adguard"))) return false
+            true
         } catch (_: Exception) {
-            false
+            true
         }
     }
 
