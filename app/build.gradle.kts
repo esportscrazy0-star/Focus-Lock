@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 32
-        versionName = "5.9-RealmeDnsWindowFix"
+        versionCode = 33
+        versionName = "5.10-InstantDnsKick"
     }
 
     signingConfigs {
