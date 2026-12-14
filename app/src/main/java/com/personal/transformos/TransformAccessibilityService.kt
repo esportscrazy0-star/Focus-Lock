@@ -197,7 +197,7 @@ class TransformAccessibilityService : AccessibilityService() {
         }
 
         // 2. ANTI-UNINSTALL GUARD + PRIVATE DNS LOCK (Normal Settings stays open; tamper or Private DNS blocked)
-        if (settingsPackages.contains(pkg)) {
+        if (settingsPackages.contains(pkg) || pkg.contains("settings") || pkg.contains("wireless")) {
             val settingsRoot = activeRoot ?: rootInActiveWindow
             if (settingsRoot != null) {
                 if (isTamperingWithThisApp(settingsRoot)) {
@@ -411,7 +411,7 @@ class TransformAccessibilityService : AccessibilityService() {
         val texts = mutableListOf<String>()
         collectTexts(root, 0, texts)
         val joined = texts.joinToString(" ")
-        return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns")
+        return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns") || joined.contains("cloudflare")
     }
 
     private fun isTamperingWithThisApp(root: AccessibilityNodeInfo): Boolean {
