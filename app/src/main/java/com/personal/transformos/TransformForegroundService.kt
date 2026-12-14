@@ -157,8 +157,39 @@ class TransformForegroundService : Service() {
         } catch (_: Exception) {}
     }
 
+    private fun isPrivateDnsDisabledFg(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && cm != null) {
+                val lp = cm.getLinkProperties(cm.activeNetwork)
+                val dnsHost = (lp?.privateDnsServerName ?: "").lowercase()
+                if (lp?.isPrivateDnsActive == true && (dnsHost.contains("cloudflare") || dnsHost.contains("adguard"))) {
+                    return false
+                }
+            }
+            val mode = android.provider.Settings.Global.getString(contentResolver, "private_dns_mode")?.lowercase() ?: ""
+            val host = android.provider.Settings.Global.getString(contentResolver, "private_dns_specifier")?.lowercase() ?: ""
+            if (mode == "hostname" && (host.contains("cloudflare") || host.contains("adguard"))) return false
+            true
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun isWebOrSearchPkg(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return p.contains("chrome") || p.contains("browser") || p.contains("firefox") || p.contains("opera") ||
+            p.contains("brave") || p.contains("emmx") || p.contains("duckduckgo") || p.contains("ucmobile") ||
+            p.contains("googlequicksearchbox") || p.contains("reddit") || p.contains("twitter") || p.contains("telegram")
+    }
+
     private fun enforceViaUsageEngine(pkg: String) {
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
+
+        if (store.isDnsGuardLocked() && isWebOrSearchPkg(pkg) && isPrivateDnsDisabledFg()) {
+            kickViaUsageEngine(pkg, null, "PRIVATE DNS OFF! Turn on family.cloudflare-dns.com")
+            return
+        }
 
         val isInsta = store.isInstagramPkg(pkg)
         val isBlocked = store.getBlockedApps().contains(pkg)
