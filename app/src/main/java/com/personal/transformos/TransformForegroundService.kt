@@ -186,6 +186,17 @@ class TransformForegroundService : Service() {
     private fun enforceViaUsageEngine(pkg: String) {
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
 
+        if (isWebOrSearchPkg(pkg) || store.isInstagramPkg(pkg)) {
+            if (!isAccessibilityRunning()) {
+                kickViaUsageEngine(pkg, null, "ACCESSIBILITY SHIELD OFF! Turn it back ON in Transformation OS.")
+                return
+            }
+            if (!Settings.canDrawOverlays(this)) {
+                kickViaUsageEngine(pkg, null, "OVERLAY SHIELD OFF! Turn 'Display over other apps' back ON.")
+                return
+            }
+        }
+
         if (store.isDnsGuardLocked() && isWebOrSearchPkg(pkg) && isPrivateDnsDisabledFg()) {
             kickViaUsageEngine(pkg, null, "PRIVATE DNS OFF! Turn on family.cloudflare-dns.com")
             return

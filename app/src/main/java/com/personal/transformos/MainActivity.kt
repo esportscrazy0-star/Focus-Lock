@@ -394,6 +394,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             override fun onProgressChanged(sb: SeekBar?, prog: Int, fromUser: Boolean) {
                 val mins = (prog + TransformStore.INSTA_MIN_LIMIT_MIN).coerceIn(5, 60)
                 if (fromUser) {
+                    val cur = store.getInstaDailyLimitMin()
+                    if (mins > cur) {
+                        sbInstaLimit.progress = cur - TransformStore.INSTA_MIN_LIMIT_MIN
+                        Toast.makeText(this@MainActivity, "🔒 Cannot increase Instagram limit mid-day! (Locked at ${cur}m)", Toast.LENGTH_SHORT).show()
+                        return
+                    }
                     store.setInstaDailyLimitMin(mins)
                     tvInstaStats.text = "Instagram Today: ${store.getInstaUsedMin()} / $mins min (Hard Max: 60m)"
                 }
@@ -422,6 +428,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 Toast.makeText(this, "🛡 ${row.name} LOCKED!", Toast.LENGTH_SHORT).show()
             } else {
                 appAdapter.notifyDataSetChanged()
+                val pLow = row.pkg.lowercase()
+                val isBrowser = pLow.contains("chrome") || pLow.contains("browser") || pLow.contains("firefox") || pLow.contains("opera") || pLow.contains("brave") || pLow.contains("duckduckgo") || pLow.contains("ucmobile")
+                if (store.isHardcoreActive()) {
+                    Toast.makeText(this, "🔥 Hardcore Mode Active — Cannot unlock ${row.name}!", Toast.LENGTH_SHORT).show()
+                    return@AppShieldAdapter
+                }
+                if (isBrowser) {
+                    Toast.makeText(this, "🔒 Browser Shield Locked — Cannot remove ${row.name}!", Toast.LENGTH_SHORT).show()
+                    return@AppShieldAdapter
+                }
                 unlockGateLauncher.launch(Intent(this, UnlockGateActivity::class.java).apply {
                     putExtra("mode", "REMOVE_APP")
                     putExtra("target_pkg", row.pkg)
@@ -655,6 +671,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun setInstaPreset(min: Int) {
+        val cur = store.getInstaDailyLimitMin()
+        if (min > cur) {
+            Toast.makeText(this, "🔒 Cannot increase Instagram limit mid-day! (Currently locked at ${cur}m)", Toast.LENGTH_SHORT).show()
+            return
+        }
         store.setInstaDailyLimitMin(min)
         sbInstaLimit.progress = store.getInstaDailyLimitMin() - TransformStore.INSTA_MIN_LIMIT_MIN
         refreshUI()
@@ -1323,13 +1344,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val adm = dpm.isAdminActive(adminComponent)
         val usg = hasUsageStatsPermission()
         val items = arrayOf(
-            "${if (acc) "✅" else "❌"} 1. Accessibility Service (App/Insta/Porn Blocker)",
-            "${if (ov) "✅" else "❌"} 2. Display Over Other Apps (Full-Screen Pop-ups)",
-            "${if (bat) "✅" else "❌"} 3. Battery Unrestricted (Prevents Phone Killing Alerts)",
-            "${if (adm) "✅" else "❌"} 4. Device Admin (Anti-Uninstall Protection)",
-            "${if (usg) "✅" else "❌"} 5. Usage Data Access (Backup Lock Engine — Samsung Fix)"
+            "${if (acc) "🔒" else "❌"} 1. Accessibility Service (${if (acc) "LOCKED ON" else "Tap to Enable"})",
+            "${if (ov) "🔒" else "❌"} 2. Display Over Other Apps (${if (ov) "LOCKED ON" else "Tap to Enable"})",
+            "${if (bat) "🔒" else "❌"} 3. Battery Unrestricted (${if (bat) "LOCKED ON" else "Tap to Enable"})",
+            "${if (adm) "🔒" else "❌"} 4. Device Admin Anti-Uninstall (${if (adm) "LOCKED ON" else "Tap to Enable"})",
+            "${if (usg) "🔒" else "❌"} 5. Usage Data Access (${if (usg) "LOCKED ON" else "Tap to Enable"})"
         )
-        AlertDialog.Builder(this).setTitle("5-Check Shield & Pop-Up Setup").setItems(items) { _, w ->
+        AlertDialog.Builder(this).setTitle("5-Check Shield Lock Status").setItems(items) { _, w ->
+            val alreadyOn = when (w) { 0 -> acc; 1 -> ov; 2 -> bat; 3 -> adm; 4 -> usg; else -> false }
+            if (alreadyOn) {
+                Toast.makeText(this, "🔒 Already LOCKED ON! Cannot open settings to disable.", Toast.LENGTH_SHORT).show()
+                return@setItems
+            }
             when (w) {
                 0 -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 1 -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))

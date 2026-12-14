@@ -63,7 +63,10 @@ object BackupManager {
             }
             val dataObj = root.getJSONObject("data")
             val typesObj = root.getJSONObject("types")
-            val editor = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            val sp = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            val prevDnsLocked = sp.getBoolean("dns_guard_locked", false)
+            val prevBlockedApps = sp.getStringSet("blocked_apps_set", emptySet())?.toSet() ?: emptySet()
+            val editor = sp.edit()
             editor.clear()
 
             val keys = dataObj.keys()
@@ -84,6 +87,14 @@ object BackupManager {
                     }
                 }
                 count++
+            }
+            if (prevDnsLocked) editor.putBoolean("dns_guard_locked", true)
+            if (prevBlockedApps.isNotEmpty()) {
+                val restoredSet = dataObj.optJSONArray("blocked_apps_set")?.let { arr ->
+                    (0 until arr.length()).map { arr.optString(it) }.toMutableSet()
+                } ?: mutableSetOf()
+                restoredSet.addAll(prevBlockedApps)
+                editor.putStringSet("blocked_apps_set", restoredSet)
             }
             editor.apply()
             val dt = root.optString("exported_at", "saved backup")

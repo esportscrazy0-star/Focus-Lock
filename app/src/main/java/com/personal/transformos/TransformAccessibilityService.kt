@@ -59,8 +59,23 @@ class TransformAccessibilityService : AccessibilityService() {
     private val settingsPackages = setOf(
         "com.android.settings", "com.google.android.packageinstaller",
         "com.android.packageinstaller", "com.miui.securitycenter",
-        "com.coloros.safecenter", "com.oplus.safecenter"
+        "com.coloros.safecenter", "com.oplus.safecenter",
+        "com.oplus.wirelesssettings", "com.oplus.appmanager",
+        "com.coloros.securitypermission", "com.oplus.securitypermission",
+        "com.android.permissioncontroller", "com.google.android.permissioncontroller"
     )
+
+    private fun isSettingsOrAdminPkg(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return settingsPackages.contains(p) ||
+            p.contains("settings") ||
+            p.contains("packageinstaller") ||
+            p.contains("securitycenter") ||
+            p.contains("safecenter") ||
+            p.contains("permissioncontroller") ||
+            p.contains("securitypermission") ||
+            p.contains("appmanager")
+    }
 
     private fun isBrowserPkg(pkg: String): Boolean {
         val p = pkg.lowercase()
@@ -157,7 +172,7 @@ class TransformAccessibilityService : AccessibilityService() {
         }
 
         // UNIVERSAL INSTANT TYPING / SEARCH CATCH (ALL Apps: Google, Chrome, X, Reddit, Telegram, Insta, etc.)
-        if (!evPkg.isNullOrBlank() && !isIgnoredPkg(evPkg) && !settingsPackages.contains(evPkg)) {
+        if (!evPkg.isNullOrBlank() && !isIgnoredPkg(evPkg) && !isSettingsOrAdminPkg(evPkg)) {
             val srcText = try { event.source?.text?.toString() ?: "" } catch (_: Exception) { "" }
             val srcDesc = try { event.source?.contentDescription?.toString() ?: "" } catch (_: Exception) { "" }
             val evText = ((event.text?.joinToString(" ") ?: "") + " " + (event.contentDescription ?: "") + " " + srcText + " " + srcDesc).lowercase()
@@ -208,7 +223,7 @@ class TransformAccessibilityService : AccessibilityService() {
         }
 
         // 1. UNIVERSAL PERMANENT PORN BLOCKER (ALL Apps + Browsers + Incognito + Google Search + Social Apps!)
-        if (!isIgnoredPkg(pkg) && !settingsPackages.contains(pkg) && !pkg.contains("launcher")) {
+        if (!isIgnoredPkg(pkg) && !isSettingsOrAdminPkg(pkg) && !pkg.contains("launcher")) {
             val rootsToScan = mutableListOf<AccessibilityNodeInfo>()
             if (activeRoot != null) rootsToScan.add(activeRoot)
             try {
@@ -216,7 +231,7 @@ class TransformAccessibilityService : AccessibilityService() {
                     if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
                         val r = w.root
                         val rp = r?.packageName?.toString() ?: ""
-                        if (r != null && !isIgnoredPkg(rp) && !settingsPackages.contains(rp) && !rp.contains("launcher")) {
+                        if (r != null && !isIgnoredPkg(rp) && !isSettingsOrAdminPkg(rp) && !rp.contains("launcher")) {
                             rootsToScan.add(r)
                         }
                     }
@@ -230,17 +245,28 @@ class TransformAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. ANTI-UNINSTALL GUARD + PRIVATE DNS LOCK (Normal Settings stays open; tamper or Private DNS blocked)
-        if (settingsPackages.contains(pkg)) {
-            val settingsRoot = activeRoot ?: rootInActiveWindow
-            if (settingsRoot != null) {
-                if (isTamperingWithThisApp(settingsRoot)) {
-                    VibrationHelper.strongAlert(this)
-                    kickHome("Transformation OS Anti-Uninstall Guard Active!")
-                } else if (store.isDnsGuardLocked() && isOpeningPrivateDns(settingsRoot)) {
-                    VibrationHelper.strongAlert(this)
-                    kickHome("🔒 Private DNS Locked by Transformation OS! Cannot disable DNS.")
+        // 2. ZERO-TAMPER SHIELD GUARD + PRIVATE DNS LOCK (Scans ALL Settings & Dialog Windows!)
+        if (isSettingsOrAdminPkg(pkg)) {
+            val sRoots = mutableListOf<AccessibilityNodeInfo>()
+            if (activeRoot != null) sRoots.add(activeRoot)
+            try { rootInActiveWindow?.let { if (!sRoots.contains(it)) sRoots.add(it) } } catch (_: Exception) {}
+            try {
+                windows?.forEach { w ->
+                    w.root?.let { r -> if (!sRoots.contains(r)) sRoots.add(r) }
                 }
+            } catch (_: Exception) {}
+
+            val allSettingsTexts = mutableListOf<String>()
+            for (r in sRoots) {
+                collectTexts(r, 0, allSettingsTexts)
+            }
+            val joinedSettings = allSettingsTexts.joinToString(" ")
+            if (isTamperingWithJoinedText(joinedSettings)) {
+                VibrationHelper.strongAlert(this)
+                kickHome("🔒 Transformation OS Shield Locked! Cannot turn off.")
+            } else if (store.isDnsGuardLocked() && isOpeningPrivateDnsJoined(joinedSettings)) {
+                VibrationHelper.strongAlert(this)
+                kickHome("🔒 Private DNS Locked by Transformation OS! Cannot disable DNS.")
             }
             return
         }
@@ -441,25 +467,25 @@ class TransformAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun isOpeningPrivateDns(root: AccessibilityNodeInfo): Boolean {
-        val texts = mutableListOf<String>()
-        collectTexts(root, 0, texts)
-        val joined = texts.joinToString(" ")
+    private fun isOpeningPrivateDnsJoined(joined: String): Boolean {
         return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns")
     }
 
-    private fun isTamperingWithThisApp(root: AccessibilityNodeInfo): Boolean {
-        val texts = mutableListOf<String>()
-        collectTexts(root, 0, texts)
-        val joined = texts.joinToString(" ")
+    private fun isTamperingWithJoinedText(joined: String): Boolean {
+        if (joined.contains("use transformation os") || joined.contains("stop transformation os")) return true
         val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
         if (!mentionsApp) return false
-        val dangerWords = listOf("uninstall", "force stop", "deactivate", "turn off", "disable", "clear storage", "clear data", "remove active")
+        val dangerWords = listOf(
+            "uninstall", "force stop", "stop", "deactivate", "turn off", "disable",
+            "clear storage", "clear data", "remove active", "accessibility",
+            "display over", "draw over", "usage access", "permit usage",
+            "device admin", "battery usage", "background activity", "optimize"
+        )
         return dangerWords.any { joined.contains(it) }
     }
 
     private fun collectTexts(node: AccessibilityNodeInfo?, depth: Int, out: MutableList<String>) {
-        if (node == null || depth > 10 || out.size > 110) return
+        if (node == null || depth > 22 || out.size > 260) return
         node.text?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         node.contentDescription?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         for (i in 0 until node.childCount) collectTexts(node.getChild(i), depth + 1, out)
