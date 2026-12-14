@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 34
-        versionName = "5.11-RealmeDnsGateLock"
+        versionCode = 35
+        versionName = "5.12-UnbreakableDnsGuard"
     }
 
     signingConfigs {

@@ -172,7 +172,36 @@ class TransformAccessibilityService : AccessibilityService() {
         enforcePackage(pkg, root)
     }
 
+    private fun isPrivateDnsDisabled(): Boolean {
+        return try {
+            val mode = Settings.Global.getString(contentResolver, "private_dns_mode")?.lowercase() ?: ""
+            val host = Settings.Global.getString(contentResolver, "private_dns_specifier")?.lowercase() ?: ""
+            when {
+                mode == "off" || mode == "opportunistic" -> true
+                mode == "hostname" && !host.contains("cloudflare") && !host.contains("adguard") -> true
+                else -> false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun enforcePackage(pkg: String, activeRoot: AccessibilityNodeInfo?) {
+        // 0. UNBREAKABLE PRIVATE DNS ENFORCER (Checks Android System Settings.Global directly!)
+        if (store.isDnsGuardLocked() && isPrivateDnsDisabled()) {
+            val pLow = pkg.lowercase()
+            val isWebOrSearch = isBrowserPkg(pkg) || pLow.contains("googlequicksearchbox") || pLow.contains("reddit") || pLow.contains("twitter") || pLow.contains("telegram")
+            if (isWebOrSearch) {
+                triggerShield(
+                    pkg,
+                    "PRIVATE DNS TURNED OFF!",
+                    "Browser & Search LOCKED!\nSettings -> Private DNS-e 'family.cloudflare-dns.com' abar ON korlei browser khulbe.",
+                    gateMode = null
+                )
+                return
+            }
+        }
+
         // 1. UNIVERSAL PERMANENT PORN BLOCKER (ALL Apps + Browsers + Incognito + Google Search + Social Apps!)
         if (!isIgnoredPkg(pkg) && !settingsPackages.contains(pkg) && !pkg.contains("launcher")) {
             val rootsToScan = mutableListOf<AccessibilityNodeInfo>()
@@ -197,7 +226,7 @@ class TransformAccessibilityService : AccessibilityService() {
         }
 
         // 2. ANTI-UNINSTALL GUARD + PRIVATE DNS LOCK (Normal Settings stays open; tamper or Private DNS blocked)
-        if (settingsPackages.contains(pkg) || pkg.contains("settings") || pkg.contains("wireless") || pkg.contains("oplus") || pkg.contains("coloros") || pkg.startsWith("com.android.")) {
+        if (settingsPackages.contains(pkg)) {
             val settingsRoot = activeRoot ?: rootInActiveWindow
             if (settingsRoot != null) {
                 if (isTamperingWithThisApp(settingsRoot)) {
@@ -409,14 +438,14 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun isOpeningPrivateDns(root: AccessibilityNodeInfo): Boolean {
         val texts = mutableListOf<String>()
-        collectTexts(root, 0, texts); try { windows?.forEach { w -> w.root?.let { collectTexts(it, 0, texts) } } } catch (_: Exception) {}
+        collectTexts(root, 0, texts)
         val joined = texts.joinToString(" ")
-        return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns") || joined.contains("cloudflare") || joined.contains("hostname")
+        return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns")
     }
 
     private fun isTamperingWithThisApp(root: AccessibilityNodeInfo): Boolean {
         val texts = mutableListOf<String>()
-        collectTexts(root, 0, texts); try { windows?.forEach { w -> w.root?.let { collectTexts(it, 0, texts) } } } catch (_: Exception) {}
+        collectTexts(root, 0, texts)
         val joined = texts.joinToString(" ")
         val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
         if (!mentionsApp) return false
@@ -425,7 +454,7 @@ class TransformAccessibilityService : AccessibilityService() {
     }
 
     private fun collectTexts(node: AccessibilityNodeInfo?, depth: Int, out: MutableList<String>) {
-        if (node == null || depth > 24 || out.size > 300) return
+        if (node == null || depth > 10 || out.size > 110) return
         node.text?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         node.contentDescription?.toString()?.lowercase()?.trim()?.takeIf { it.isNotEmpty() }?.let { out.add(it) }
         for (i in 0 until node.childCount) collectTexts(node.getChild(i), depth + 1, out)
