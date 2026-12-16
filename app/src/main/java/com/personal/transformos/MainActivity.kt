@@ -1452,7 +1452,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         btnToggleDnsLock.text = if (store.isDnsGuardLocked()) "🔒 Private DNS Lock: ACTIVE (Zero Bypass ✓)" else "🔓 Lock Private DNS Settings (Set Cloudflare First)"
 
         val instaLim = store.getInstaDailyLimitMin()
-        val lockTag = if (store.isInstaLockedBefore1PM()) "🔒 LOCKED <1PM" else "OPEN"
+        val lockTag = when { store.isInstaLockedBefore1PM() -> "🔒 LOCKED <1PM"; store.isWedSatMorningWindow() -> "OPEN (WED/SAT 8–10:30)"; else -> "OPEN" }
         tvInstaStats.text = "Instagram [$lockTag]: ${store.getInstaUsedMin()} / $instaLim min (Hard Max: 60m)"
         sbInstaLimit.progress = instaLim - TransformStore.INSTA_MIN_LIMIT_MIN
         tvHardcoreStatus.text = if (store.isHardcoreActive()) {

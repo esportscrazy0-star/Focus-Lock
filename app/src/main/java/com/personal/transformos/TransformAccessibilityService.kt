@@ -289,7 +289,7 @@ class TransformAccessibilityService : AccessibilityService() {
                 triggerShield(
                     pkg,
                     "INSTAGRAM LOCKED UNTIL 1:00 PM",
-                    "Permanent Rule: Dupur 1:00 PM-er age Instagram khulbe na (unchangeable).\nEmergency kaj thakle AI Gatekeeper diye 5-min Emergency Unlock nao.",
+                    "Schedule Rule: Dupur 1:00 PM-er age Instagram locked (Wed & Sat 8:00–10:30 AM chara).\nEmergency kaj thakle AI Gatekeeper diye 5-min Emergency Unlock nao.",
                     gateMode = "EMERGENCY_INSTA"
                 )
                 return

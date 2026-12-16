@@ -392,8 +392,21 @@ class TransformStore(context: Context) {
         }
     }
     fun isInstaLimitReached(): Boolean = getInstaDailyLimitMin() <= 0 || getInstaUsedSec() >= getInstaDailyLimitMin() * 60
-    // PERMANENT UNCHANGEABLE RULE: Instagram is ALWAYS locked before 1:00 PM (13:00)!
-    fun isInstaLockedBefore1PM(): Boolean = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) < 13
+    // Wed & Sat 8:00 AM - 10:30 AM OPEN; all other morning hours locked until 1:00 PM (13:00)!
+    fun isWedSatMorningWindow(): Boolean {
+        val cal = Calendar.getInstance()
+        val dow = cal.get(Calendar.DAY_OF_WEEK)
+        if (dow != Calendar.WEDNESDAY && dow != Calendar.SATURDAY) return false
+        val totalMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return totalMin in (8 * 60) until (10 * 60 + 30)
+    }
+
+    fun isInstaLockedBefore1PM(): Boolean {
+        val cal = Calendar.getInstance()
+        if (cal.get(Calendar.HOUR_OF_DAY) >= 13) return false
+        if (isWedSatMorningWindow()) return false
+        return true
+    }
     fun getInstaEmergencyUnlockUntil(): Long = prefs.getLong("insta_emergency_until", 0L)
     fun setInstaEmergencyUnlockUntil(ts: Long) = prefs.edit().putLong("insta_emergency_until", ts).apply()
     fun isInstaEmergencyUnlocked(): Boolean = System.currentTimeMillis() < getInstaEmergencyUnlockUntil()
