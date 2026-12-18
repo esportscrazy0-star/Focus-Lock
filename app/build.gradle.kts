@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 42
-        versionName = "5.19-IdeaVaultSmartSparks"
+        versionCode = 43
+        versionName = "5.20-UnbreakableAntiUninstall"
     }
 
     signingConfigs {

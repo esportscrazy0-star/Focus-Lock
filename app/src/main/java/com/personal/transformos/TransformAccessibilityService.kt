@@ -1,7 +1,11 @@
 package com.personal.transformos
 
 import android.accessibilityservice.AccessibilityService
+import android.app.AppOpsManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.content.Context
+import android.os.Process
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -61,6 +65,8 @@ class TransformAccessibilityService : AccessibilityService() {
         "com.android.packageinstaller", "com.miui.securitycenter",
         "com.coloros.safecenter", "com.oplus.safecenter",
         "com.oplus.wirelesssettings", "com.oplus.appmanager",
+        "com.coloros.appmanager", "com.oplus.appdetail", "com.coloros.appdetail",
+        "com.oplus.installer", "com.coloros.installer",
         "com.coloros.securitypermission", "com.oplus.securitypermission",
         "com.android.permissioncontroller", "com.google.android.permissioncontroller"
     )
@@ -70,11 +76,35 @@ class TransformAccessibilityService : AccessibilityService() {
         return settingsPackages.contains(p) ||
             p.contains("settings") ||
             p.contains("packageinstaller") ||
+            p.contains("appdetail") ||
+            p.contains("installer") ||
             p.contains("securitycenter") ||
             p.contains("safecenter") ||
             p.contains("permissioncontroller") ||
             p.contains("securitypermission") ||
             p.contains("appmanager")
+    }
+
+    private fun isDeviceAdminActive(): Boolean {
+        return try {
+            val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return false
+            dpm.isAdminActive(ComponentName(this, TransformDeviceAdminReceiver::class.java))
+        } catch (_: Exception) { false }
+    }
+
+    private fun hasUsageAccessPerm(): Boolean {
+        return try {
+            val appOps = getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+            val mode = appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) { false }
+    }
+
+    private fun isBatteryUnrestrictedPerm(): Boolean {
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+            pm.isIgnoringBatteryOptimizations(packageName)
+        } catch (_: Exception) { false }
     }
 
     private fun isBrowserPkg(pkg: String): Boolean {
@@ -171,6 +201,26 @@ class TransformAccessibilityService : AccessibilityService() {
             lastForegroundPkg = evPkg!!
         }
 
+        // INSTANT <10ms EVENT-LEVEL ANTI-UNINSTALL & SHIELD TAMPER CATCH (Realme Launcher + Settings + AppDetail)
+        if (!evPkg.isNullOrBlank() && !isIgnoredPkg(evPkg)) {
+            val srcText = try { event.source?.text?.toString() ?: "" } catch (_: Exception) { "" }
+            val srcDesc = try { event.source?.contentDescription?.toString() ?: "" } catch (_: Exception) { "" }
+            val fastEv = ((event.text?.joinToString(" ") ?: "") + " " + (event.contentDescription ?: "") + " " + srcText + " " + srcDesc).lowercase()
+            if (fastEv.isNotBlank()) {
+                if (evPkg.lowercase().contains("launcher")) {
+                    if (isLauncherUninstallPrompt(fastEv, tokenCount = 5)) {
+                        kickTamperNow("🔒 Anti-Uninstall Guard Active! Transformation OS cannot be uninstalled.")
+                        return
+                    }
+                } else if (isSettingsOrAdminPkg(evPkg)) {
+                    if (isTamperingWithJoinedText(fastEv)) {
+                        kickTamperNow("🔒 Anti-Uninstall & Shield Lock Active! Cannot turn off or uninstall.")
+                        return
+                    }
+                }
+            }
+        }
+
         // UNIVERSAL INSTANT TYPING / SEARCH CATCH (ALL Apps: Google, Chrome, X, Reddit, Telegram, Insta, etc.)
         if (!evPkg.isNullOrBlank() && !isIgnoredPkg(evPkg) && !isSettingsOrAdminPkg(evPkg)) {
             val srcText = try { event.source?.text?.toString() ?: "" } catch (_: Exception) { "" }
@@ -245,7 +295,7 @@ class TransformAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 2. ZERO-TAMPER SHIELD GUARD + PRIVATE DNS LOCK (Scans ALL Settings & Dialog Windows!)
+        // 2. ZERO-TAMPER SHIELD GUARD + ANTI-UNINSTALL + PRIVATE DNS LOCK (Scans ALL Windows!)
         if (isSettingsOrAdminPkg(pkg)) {
             val sRoots = mutableListOf<AccessibilityNodeInfo>()
             if (activeRoot != null) sRoots.add(activeRoot)
@@ -262,16 +312,36 @@ class TransformAccessibilityService : AccessibilityService() {
             }
             val joinedSettings = allSettingsTexts.joinToString(" ")
             if (isTamperingWithJoinedText(joinedSettings)) {
-                VibrationHelper.strongAlert(this)
-                kickHome("🔒 Transformation OS Shield Locked! Cannot turn off.")
+                kickTamperNow("🔒 Anti-Uninstall & Shield Lock Active! Cannot uninstall or turn off.")
             } else if (store.isDnsGuardLocked() && isOpeningPrivateDnsJoined(joinedSettings)) {
-                VibrationHelper.strongAlert(this)
-                kickHome("🔒 Private DNS Locked by Transformation OS! Cannot disable DNS.")
+                kickTamperNow("🔒 Private DNS Locked by Transformation OS! Cannot disable DNS.")
             }
             return
         }
 
-        if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
+        // 2B. LAUNCHER UNINSTALL POPUP / BOTTOM-SHEET GUARD (Realme ColorOS Home Screen Uninstall Fix!)
+        if (pkg.lowercase().contains("launcher")) {
+            val lRoots = mutableListOf<AccessibilityNodeInfo>()
+            if (activeRoot != null) lRoots.add(activeRoot)
+            try { rootInActiveWindow?.let { if (!lRoots.contains(it)) lRoots.add(it) } } catch (_: Exception) {}
+            try {
+                windows?.forEach { w ->
+                    w.root?.let { r -> if (!lRoots.contains(r)) lRoots.add(r) }
+                }
+            } catch (_: Exception) {}
+            for (r in lRoots) {
+                val wTexts = mutableListOf<String>()
+                collectTexts(r, 0, wTexts)
+                val wJoined = wTexts.joinToString(" ")
+                if (isLauncherUninstallPrompt(wJoined, wTexts.size)) {
+                    kickTamperNow("🔒 Anti-Uninstall Guard Active! Transformation OS cannot be uninstalled.")
+                    return
+                }
+            }
+            return
+        }
+
+        if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("inputmethod")) return
 
         val blockedApps = store.getBlockedApps()
 
@@ -472,17 +542,64 @@ class TransformAccessibilityService : AccessibilityService() {
         return joined.contains("private dns") || joined.contains("dns provider") || joined.contains("designated private dns")
     }
 
+    private fun isLauncherUninstallPrompt(joined: String, tokenCount: Int): Boolean {
+        if (joined.isBlank()) return false
+        val exactPhrases = listOf(
+            "uninstall transformation os",
+            "uninstall \"transformation os\"",
+            "uninstall 'transformation os'",
+            "delete transformation os",
+            "remove transformation os",
+            "transformation os will be uninstalled"
+        )
+        if (exactPhrases.any { joined.contains(it) }) return true
+        val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
+        if (!mentionsApp) return false
+        val hasUninstallWord = joined.contains("uninstall") || joined.contains("delete app") || joined.contains("remove app")
+        return hasUninstallWord && tokenCount <= 16
+    }
+
     private fun isTamperingWithJoinedText(joined: String): Boolean {
+        if (joined.isBlank()) return false
+        // NEVER block 1-Click OTA Update install screen!
+        val isOtaUpdate = (joined.contains("update this app") || joined.contains("install an update") || joined.contains("do you want to update")) &&
+            !joined.contains("uninstall")
+        if (isOtaUpdate) return false
+
         if (joined.contains("use transformation os") || joined.contains("stop transformation os")) return true
         val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
         if (!mentionsApp) return false
-        val dangerWords = listOf(
-            "uninstall", "force stop", "stop", "deactivate", "turn off", "disable",
+
+        // Allow ACTIVATING Device Admin if it is currently OFF; block DEACTIVATING once ON!
+        val adminOn = isDeviceAdminActive()
+        if (!adminOn && joined.contains("activate") && !joined.contains("deactivate") && !joined.contains("uninstall")) {
+            return false
+        }
+
+        val alwaysDanger = mutableListOf(
+            "uninstall", "force stop", "deactivate", "turn off", "disable",
             "clear storage", "clear data", "remove active", "accessibility",
-            "display over", "draw over", "usage access", "permit usage",
-            "device admin", "battery usage", "background activity", "optimize"
+            "delete app", "uninstall this app", "app info"
         )
-        return dangerWords.any { joined.contains(it) }
+        if (adminOn) {
+            alwaysDanger.add("device admin")
+            alwaysDanger.add("device administrator")
+            alwaysDanger.add("admin app")
+        }
+        if (Settings.canDrawOverlays(this)) {
+            alwaysDanger.add("display over")
+            alwaysDanger.add("draw over")
+        }
+        if (hasUsageAccessPerm()) {
+            alwaysDanger.add("usage access")
+            alwaysDanger.add("permit usage")
+        }
+        if (isBatteryUnrestrictedPerm()) {
+            alwaysDanger.add("battery usage")
+            alwaysDanger.add("background activity")
+            alwaysDanger.add("optimize")
+        }
+        return alwaysDanger.any { joined.contains(it) }
     }
 
     private fun collectTexts(node: AccessibilityNodeInfo?, depth: Int, out: MutableList<String>) {
@@ -511,6 +628,18 @@ class TransformAccessibilityService : AccessibilityService() {
             }
         } else {
             Toast.makeText(this, "🔞 Permanent Porn Blocker: Adult content blocked!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun kickTamperNow(msg: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastKickTs > 220L) {
+            lastKickTs = now
+            VibrationHelper.strongAlert(this)
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 90L)
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
     }
 

@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.AlarmManager
 import android.app.AppOpsManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -201,6 +203,10 @@ class TransformForegroundService : Service() {
             }
             if (!Settings.canDrawOverlays(this)) {
                 kickViaUsageEngine(pkg, null, "OVERLAY SHIELD OFF! Turn 'Display over other apps' back ON.")
+                return
+            }
+            if (store.isDnsGuardLocked() && !isDeviceAdminRunning()) {
+                kickViaUsageEngine(pkg, null, "DEVICE ADMIN OFF! Shield tab -> FIX BLOCKER -> Enable Device Admin.")
                 return
             }
         }
@@ -509,6 +515,13 @@ class TransformForegroundService : Service() {
         val cal = Calendar.getInstance()
         val nowTotal = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         return nowTotal in targetTotal..(targetTotal + windowMin)
+    }
+
+    private fun isDeviceAdminRunning(): Boolean {
+        return try {
+            val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return false
+            dpm.isAdminActive(ComponentName(this, TransformDeviceAdminReceiver::class.java))
+        } catch (_: Exception) { false }
     }
 
     private fun isAccessibilityRunning(): Boolean {
