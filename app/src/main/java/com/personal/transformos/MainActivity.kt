@@ -139,6 +139,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tvYesterdayMistakes: TextView
     private lateinit var etWorkLog: EditText
     private lateinit var tvTodayMistakes: TextView
+    private lateinit var tvIdeaVaultSub: TextView
+    private lateinit var etQuickIdea: EditText
+    private lateinit var ideaListContainer: LinearLayout
+    private lateinit var btnIdeaFilterActive: Button
+    private lateinit var btnIdeaFilterHigh: Button
+    private lateinit var btnIdeaFilterDone: Button
+    private var ideaFilterMode: String = "ACTIVE" // ACTIVE, HIGH, DONE
 
     // TAB 5: VOICE (Text-to-Voice Section Vault 1, 2, 3, 4...)
     private lateinit var tvVoiceVaultSub: TextView
@@ -208,8 +215,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         startBackgroundService()
         loadApps()
 
-        switchTab(0)
+        val reqTab = intent?.getIntExtra("open_tab", 0) ?: 0
+        switchTab(if (reqTab in 0..5) reqTab else 0)
         refreshUI()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val reqTab = intent.getIntExtra("open_tab", -1)
+        if (reqTab in 0..5) {
+            switchTab(reqTab)
+            refreshUI()
+        }
     }
 
     override fun onInit(status: Int) {
@@ -313,6 +331,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tvYesterdayMistakes = findViewById(R.id.tvYesterdayMistakes)
         etWorkLog = findViewById(R.id.etWorkLog)
         tvTodayMistakes = findViewById(R.id.tvTodayMistakes)
+        tvIdeaVaultSub = findViewById(R.id.tvIdeaVaultSub)
+        etQuickIdea = findViewById(R.id.etQuickIdea)
+        ideaListContainer = findViewById(R.id.ideaListContainer)
+        btnIdeaFilterActive = findViewById(R.id.btnIdeaFilterActive)
+        btnIdeaFilterHigh = findViewById(R.id.btnIdeaFilterHigh)
+        btnIdeaFilterDone = findViewById(R.id.btnIdeaFilterDone)
 
         tvVoiceVaultSub = findViewById(R.id.tvVoiceVaultSub)
         rvVoiceSections = findViewById(R.id.rvVoiceSections)
@@ -532,6 +556,28 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }.start()
         }
         btnViewJournalHistory.setOnClickListener { showJournalHistoryDialog() }
+
+        // 💡 Idea Vault & Smart Sparks Listeners
+        findViewById<Button>(R.id.btnQuickSaveIdea).setOnClickListener {
+            val txt = etQuickIdea.text.toString().trim()
+            if (txt.isEmpty()) {
+                showAddOrEditIdeaDialog(null)
+            } else {
+                store.addIdea(title = txt, category = "CONTENT", priority = 1)
+                etQuickIdea.setText("")
+                VibrationHelper.success(this)
+                Toast.makeText(this, "💡 Idea Saved! App will spark alerts automatically.", Toast.LENGTH_SHORT).show()
+                renderIdeaVault()
+            }
+        }
+        findViewById<Button>(R.id.btnAddDetailedIdea).setOnClickListener {
+            showAddOrEditIdeaDialog(null, prefillTitle = etQuickIdea.text.toString().trim())
+        }
+        findViewById<Button>(R.id.btnIdeaAlertSettings).setOnClickListener { showIdeaAlertSettingsDialog() }
+        findViewById<Button>(R.id.btnTestIdeaAlert).setOnClickListener { triggerIdeaAlertNow("") }
+        btnIdeaFilterActive.setOnClickListener { ideaFilterMode = "ACTIVE"; renderIdeaVault() }
+        btnIdeaFilterHigh.setOnClickListener { ideaFilterMode = "HIGH"; renderIdeaVault() }
+        btnIdeaFilterDone.setOnClickListener { ideaFilterMode = "DONE"; renderIdeaVault() }
 
         // 1-Tap Guided Setup Banner + MVD + Streak Freeze + Mind/Voice Switcher
         findViewById<Button>(R.id.btnQuickFixPerms).setOnClickListener { showPermissionsWizard() }
@@ -1229,6 +1275,307 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         pbGymProtein.progress = prot.coerceAtMost(95)
     }
 
+    private fun triggerIdeaAlertNow(specificId: String) {
+        try {
+            val i = Intent(this, TransformForegroundService::class.java).apply {
+                action = TransformForegroundService.ACTION_TEST_IDEA_ALERT
+                if (specificId.isNotBlank()) putExtra("specific_idea_id", specificId)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
+            Toast.makeText(this, "💡 Idea Spark Notification Sent!", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Alert error: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun renderIdeaVault() {
+        val all = store.getIdeas()
+        val activeList = all.filter { it.status != "DONE" }
+        val highList = activeList.filter { it.priority >= 2 }
+        val doneList = all.filter { it.status == "DONE" }
+
+        val alertStatus = if (store.isIdeaAlertsEnabled()) {
+            val hrs = store.getIdeaAlertIntervalMin() / 60
+            val remMin = store.getIdeaAlertIntervalMin() % 60
+            val ivLabel = if (hrs > 0 && remMin == 0) "Every ${hrs}h" else "Every ${store.getIdeaAlertIntervalMin()}m"
+            "🔔 Alerts ON ($ivLabel • 9AM–10:30PM)"
+        } else {
+            "🔕 Alerts OFF"
+        }
+        tvIdeaVaultSub.text = "Active: ${activeList.size} • Done: ${doneList.size}  •  $alertStatus"
+
+        btnIdeaFilterActive.text = "Active (${activeList.size})"
+        btnIdeaFilterHigh.text = "🔥 High (${highList.size})"
+        btnIdeaFilterDone.text = "✅ Done (${doneList.size})"
+
+        fun styleFilter(b: Button, selected: Boolean) {
+            b.setBackgroundResource(if (selected) R.drawable.bg_btn_gold else R.drawable.bg_btn_surface)
+            b.setTextColor(android.graphics.Color.parseColor(if (selected) "#05070E" else "#CBD5E1"))
+        }
+        styleFilter(btnIdeaFilterActive, ideaFilterMode == "ACTIVE")
+        styleFilter(btnIdeaFilterHigh, ideaFilterMode == "HIGH")
+        styleFilter(btnIdeaFilterDone, ideaFilterMode == "DONE")
+
+        val shown = when (ideaFilterMode) {
+            "HIGH" -> highList
+            "DONE" -> doneList
+            else -> activeList
+        }.sortedWith(compareByDescending<IdeaItem> { it.priority })
+
+        ideaListContainer.removeAllViews()
+        if (shown.isEmpty()) {
+            val emptyTv = TextView(this).apply {
+                text = when (ideaFilterMode) {
+                    "HIGH" -> "Kono 🔥 High-priority idea nei. Important idea-te 🔥 High set kore rakho!"
+                    "DONE" -> "Ekhono kono idea complete kora hoyni — ekta pick kore aaj shuru koro!"
+                    else -> "Kono idea nei ekhono! Uporer box-e notun idea likhe Quick Save tap koro."
+                }
+                setTextColor(android.graphics.Color.parseColor("#94A3B8"))
+                textSize = 12f
+                setPadding(12, 16, 12, 12)
+            }
+            ideaListContainer.addView(emptyTv)
+            return
+        }
+
+        shown.forEach { idea ->
+            val catEmoji = when (idea.category) {
+                "CONTENT" -> "🎬"
+                "BUSINESS" -> "💰"
+                "DESIGN" -> "🎨"
+                "APP" -> "📱"
+                else -> "🧠"
+            }
+            val prioBadge = if (idea.priority >= 2) "🔥 HIGH" else "⚡ NORMAL"
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(if (idea.status == "DONE") R.drawable.bg_card_emerald else if (idea.priority >= 2) R.drawable.bg_card_cyan else R.drawable.bg_card)
+                setPadding(28, 22, 28, 22)
+                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                lp.bottomMargin = 16
+                layoutParams = lp
+                setOnClickListener { showIdeaDetailSheet(idea) }
+            }
+            val tvMeta = TextView(this).apply {
+                text = "$catEmoji ${idea.category}  •  $prioBadge  •  ${idea.createdDate}"
+                setTextColor(android.graphics.Color.parseColor("#FBBF24"))
+                textSize = 10f
+            }
+            val tvTitle = TextView(this).apply {
+                text = if (idea.status == "DONE") "✅ ${idea.title}" else "💡 ${idea.title}"
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 14f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setPadding(0, 6, 0, 4)
+            }
+            card.addView(tvMeta)
+            card.addView(tvTitle)
+            if (idea.details.isNotBlank()) {
+                val tvDet = TextView(this).apply {
+                    text = idea.details.take(120) + if (idea.details.length > 120) "..." else ""
+                    setTextColor(android.graphics.Color.parseColor("#CBD5E1"))
+                    textSize = 12f
+                }
+                card.addView(tvDet)
+            }
+            if (idea.nextStep.isNotBlank()) {
+                val tvStep = TextView(this).apply {
+                    text = "▶ Plan: ${idea.nextStep.replace("\n", " ").take(110)}" + if (idea.nextStep.length > 110) "..." else ""
+                    setTextColor(android.graphics.Color.parseColor("#38BDF8"))
+                    textSize = 11f
+                    setPadding(0, 6, 0, 0)
+                }
+                card.addView(tvStep)
+            }
+            ideaListContainer.addView(card)
+        }
+    }
+
+    private fun showAddOrEditIdeaDialog(existing: IdeaItem?, prefillTitle: String = "") {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
+        val etTitle = EditText(this).apply {
+            hint = "Idea Title (e.g. GTA 6 map breakdown video)"
+            setText(existing?.title ?: prefillTitle)
+        }
+        val categories = arrayOf("CONTENT", "BUSINESS", "DESIGN", "APP", "LIFE")
+        var catIdx = categories.indexOf(existing?.category ?: "CONTENT").coerceAtLeast(0)
+        val btnCat = Button(this).apply { text = "Category: ${categories[catIdx]} (Tap to switch)" }
+        btnCat.setOnClickListener {
+            catIdx = (catIdx + 1) % categories.size
+            btnCat.text = "Category: ${categories[catIdx]} (Tap to switch)"
+        }
+        var prio = existing?.priority ?: 1
+        val btnPrio = Button(this).apply { text = if (prio >= 2) "Priority: 🔥 HIGH (Tap to toggle)" else "Priority: ⚡ NORMAL (Tap to toggle)" }
+        btnPrio.setOnClickListener {
+            prio = if (prio >= 2) 1 else 2
+            btnPrio.text = if (prio >= 2) "Priority: 🔥 HIGH (Tap to toggle)" else "Priority: ⚡ NORMAL (Tap to toggle)"
+        }
+        val etDetails = EditText(this).apply {
+            hint = "Details / Notes (optional)"
+            minLines = 2
+            setText(existing?.details ?: "")
+        }
+        val etNext = EditText(this).apply {
+            hint = "First Action Step / Plan (optional — or use AI Better Plan later)"
+            minLines = 2
+            setText(existing?.nextStep ?: "")
+        }
+        lay.addView(etTitle); lay.addView(btnCat); lay.addView(btnPrio); lay.addView(etDetails); lay.addView(etNext)
+
+        AlertDialog.Builder(this)
+            .setTitle(if (existing == null) "💡 Add New Idea" else "✏ Edit Idea")
+            .setView(ScrollView(this).apply { addView(lay) })
+            .setPositiveButton("SAVE IDEA") { _, _ ->
+                val t = etTitle.text.toString().trim()
+                if (t.isBlank()) {
+                    Toast.makeText(this, "Idea title likho!", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                if (existing == null) {
+                    store.addIdea(t, etDetails.text.toString(), categories[catIdx], prio, etNext.text.toString())
+                    etQuickIdea.setText("")
+                    Toast.makeText(this, "💡 Idea Saved to Vault!", Toast.LENGTH_SHORT).show()
+                } else {
+                    store.updateIdea(
+                        existing.copy(
+                            title = t,
+                            details = etDetails.text.toString().trim(),
+                            category = categories[catIdx],
+                            priority = prio,
+                            nextStep = etNext.text.toString().trim()
+                        )
+                    )
+                    Toast.makeText(this, "✅ Idea Updated!", Toast.LENGTH_SHORT).show()
+                }
+                VibrationHelper.success(this)
+                renderIdeaVault()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showIdeaDetailSheet(idea: IdeaItem) {
+        val sb = StringBuilder()
+        sb.append("Category: ${idea.category}  |  Priority: ${if (idea.priority >= 2) "🔥 HIGH" else "⚡ NORMAL"}\n")
+        sb.append("Added: ${idea.createdDate}  |  Status: ${idea.status}\n\n")
+        if (idea.details.isNotBlank()) sb.append("📝 Details:\n${idea.details}\n\n")
+        if (idea.nextStep.isNotBlank()) sb.append("▶ Action Plan:\n${idea.nextStep}\n")
+        else sb.append("▶ Action Plan: (Tap '✨ AI Better Plan' to build a step-by-step plan!)")
+
+        val options = arrayOf(
+            "✨ Generate AI Better Plan (Gemini)",
+            if (idea.status == "DONE") "↩ Reopen Idea (Active)" else "✅ Mark as Done",
+            if (idea.priority >= 2) "⚡ Change to Normal Priority" else "🔥 Mark as High Priority",
+            "✏ Edit Idea & Notes",
+            "🔔 Send Notification Alert Now",
+            "🗑 Delete Idea"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("💡 ${idea.title}")
+            .setMessage(sb.toString())
+            .setPositiveButton("Actions") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("Choose Action")
+                    .setItems(options) { _, which ->
+                        when (which) {
+                            0 -> {
+                                Toast.makeText(this, "✨ Gemini building step-by-step plan...", Toast.LENGTH_SHORT).show()
+                                Thread {
+                                    val (ok, plan) = AiGatekeeperEngine.expandIdeaToActionPlan(idea, store)
+                                    runOnUiThread {
+                                        if (isFinishing || isDestroyed) return@runOnUiThread
+                                        if (ok) {
+                                            val updated = idea.copy(nextStep = plan)
+                                            store.updateIdea(updated)
+                                            VibrationHelper.success(this)
+                                            renderIdeaVault()
+                                            AlertDialog.Builder(this)
+                                                .setTitle("✨ AI Better Plan Saved!")
+                                                .setMessage(plan)
+                                                .setPositiveButton("Awesome", null)
+                                                .show()
+                                        } else {
+                                            Toast.makeText(this, plan, Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }.start()
+                            }
+                            1 -> {
+                                store.toggleIdeaDone(idea.id)
+                                VibrationHelper.success(this)
+                                renderIdeaVault()
+                            }
+                            2 -> {
+                                store.updateIdea(idea.copy(priority = if (idea.priority >= 2) 1 else 2))
+                                VibrationHelper.tap(this)
+                                renderIdeaVault()
+                            }
+                            3 -> showAddOrEditIdeaDialog(idea)
+                            4 -> triggerIdeaAlertNow(idea.id)
+                            5 -> {
+                                store.deleteIdea(idea.id)
+                                Toast.makeText(this, "🗑 Idea deleted.", Toast.LENGTH_SHORT).show()
+                                renderIdeaVault()
+                            }
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            .setNeutralButton(if (idea.status == "DONE") "Reopen" else "✅ Done") { _, _ ->
+                store.toggleIdeaDone(idea.id)
+                VibrationHelper.success(this)
+                renderIdeaVault()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showIdeaAlertSettingsDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 12) }
+        val cbEnable = CheckBox(this).apply {
+            text = "Enable Auto Idea Spark Notifications (9:00 AM – 10:30 PM)"
+            isChecked = store.isIdeaAlertsEnabled()
+        }
+        val intervals = listOf(120 to "Every 2 Hours", 180 to "Every 3 Hours", 240 to "Every 4 Hours (Best)", 360 to "Every 6 Hours")
+        var selectedMin = store.getIdeaAlertIntervalMin()
+        val tvInt = TextView(this).apply {
+            text = "\nAlert Frequency: Every ${selectedMin / 60}h (${selectedMin} min)"
+            setPadding(0, 10, 0, 8)
+        }
+        lay.addView(cbEnable)
+        lay.addView(tvInt)
+        intervals.forEach { (mins, label) ->
+            val b = Button(this).apply {
+                text = if (selectedMin == mins) "✓ $label" else label
+                setOnClickListener {
+                    selectedMin = mins
+                    tvInt.text = "\nAlert Frequency: $label"
+                    Toast.makeText(this@MainActivity, "Selected: $label", Toast.LENGTH_SHORT).show()
+                }
+            }
+            lay.addView(b)
+        }
+        val btnTest = Button(this).apply {
+            text = "⚡ Send Test Idea Notification Now"
+            setOnClickListener { triggerIdeaAlertNow("") }
+        }
+        lay.addView(btnTest)
+
+        AlertDialog.Builder(this)
+            .setTitle("🔔 Idea Spark Alert Plan")
+            .setView(ScrollView(this).apply { addView(lay) })
+            .setPositiveButton("SAVE") { _, _ ->
+                store.setIdeaAlertsEnabled(cbEnable.isChecked)
+                store.setIdeaAlertIntervalMin(selectedMin)
+                VibrationHelper.success(this)
+                Toast.makeText(this, "✅ Idea Alert Settings Saved!", Toast.LENGTH_SHORT).show()
+                renderIdeaVault()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun showJournalHistoryDialog() {
         val dates = store.getAllJournalDatesDesc()
         if (dates.isEmpty()) {
@@ -1452,7 +1799,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         btnToggleDnsLock.text = if (store.isDnsGuardLocked()) "🔒 Private DNS Lock: ACTIVE (Zero Bypass ✓)" else "🔓 Lock Private DNS Settings (Set Cloudflare First)"
 
         val instaLim = store.getInstaDailyLimitMin()
-        val lockTag = when { store.isInstaLockedBefore1PM() -> "🔒 LOCKED <1PM"; store.isWedSatMorningWindow() -> "OPEN (WED/SAT 8–10:30)"; else -> "OPEN" }
+        val lockTag = when { !store.isAnyInstaBlocked() -> "🔓 UNBLOCKED (Toggle OFF)"; store.isInstaLockedBefore1PM() -> "🔒 LOCKED <1PM"; store.isWedSatMorningWindow() -> "OPEN (WED/SAT 8–10:30)"; else -> "OPEN" }
         tvInstaStats.text = "Instagram [$lockTag]: ${store.getInstaUsedMin()} / $instaLim min (Hard Max: 60m)"
         sbInstaLimit.progress = instaLim - TransformStore.INSTA_MIN_LIMIT_MIN
         tvHardcoreStatus.text = if (store.isHardcoreActive()) {
@@ -1486,7 +1833,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             tvMindAiFeedback.text = "✨ TODAY'S SUMMARY (SAVED):\n$savedSum"
         }
         val jCount = store.getAllJournalDatesDesc().size
-        btnViewJournalHistory.text = "📅 View Saved Daily Journals ($jCount days)" 
+        btnViewJournalHistory.text = "📅 View Saved Daily Journals ($jCount days)"
+        renderIdeaVault() 
 
         // Tab 5: Voice Vault
         val secs = store.getVoiceSections()

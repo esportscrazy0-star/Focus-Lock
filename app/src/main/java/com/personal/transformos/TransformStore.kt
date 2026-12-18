@@ -39,6 +39,18 @@ data class VoiceSection(
     val audioSource: String // TTS, ELEVENLABS, RECORDED
 )
 
+data class IdeaItem(
+    val id: String,
+    val title: String,
+    val details: String,
+    val category: String, // CONTENT, BUSINESS, DESIGN, APP, LIFE
+    val priority: Int,    // 2 = HIGH, 1 = NORMAL
+    val nextStep: String,
+    val status: String,   // ACTIVE, DONE
+    val createdDate: String,
+    val lastRemindedTs: Long
+)
+
 class TransformStore(context: Context) {
     private val prefs = context.getSharedPreferences("transform_os_6month_v1", Context.MODE_PRIVATE)
 
@@ -414,13 +426,14 @@ class TransformStore(context: Context) {
     // ── Master App Blocker + Hardcore Mode + Permanent Porn Block ───────────
     fun getBlockedApps(): Set<String> = prefs.getStringSet("blocked_apps", null)?.toSet() ?: DEFAULT_SOCIAL_BLOCKED
     fun addBlockedApp(pkg: String) {
-        val s = getBlockedApps().toMutableSet(); s.add(pkg)
+        val s = HashSet(getBlockedApps()); s.add(pkg)
         prefs.edit().putStringSet("blocked_apps", s).apply()
     }
     fun removeBlockedApp(pkg: String) {
-        val s = getBlockedApps().toMutableSet(); s.remove(pkg)
+        val s = HashSet(getBlockedApps()); s.remove(pkg)
         prefs.edit().putStringSet("blocked_apps", s).apply()
     }
+    fun isAnyInstaBlocked(): Boolean = getBlockedApps().any { isInstagramPkg(it) }
     fun isInstagramPkg(pkg: String): Boolean {
         val p = pkg.lowercase(Locale.US)
         return INSTAGRAM_PKGS.contains(p) || p.contains("instagram") || p.contains("instander") || p.contains("honista") || p.contains("aeroinsta")
@@ -919,6 +932,120 @@ class TransformStore(context: Context) {
             if (arr.optJSONObject(i)?.optString("date") == today) cnt++
         }
         return cnt
+    }
+
+    // ── Idea Vault & Smart Sparks (Auto-Rotating Notification Alerts) ───────
+    fun getIdeas(): List<IdeaItem> {
+        val raw = prefs.getString("idea_vault_json", "[]") ?: "[]"
+        val out = mutableListOf<IdeaItem>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(
+                    IdeaItem(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        title = o.optString("title", ""),
+                        details = o.optString("details", ""),
+                        category = o.optString("category", "CONTENT"),
+                        priority = o.optInt("priority", 1),
+                        nextStep = o.optString("nextStep", ""),
+                        status = o.optString("status", "ACTIVE"),
+                        createdDate = o.optString("createdDate", todayKey()),
+                        lastRemindedTs = o.optLong("lastRemindedTs", 0L)
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    fun saveIdeas(list: List<IdeaItem>) {
+        val arr = JSONArray()
+        list.forEach { it ->
+            arr.put(JSONObject().apply {
+                put("id", it.id)
+                put("title", it.title)
+                put("details", it.details)
+                put("category", it.category)
+                put("priority", it.priority)
+                put("nextStep", it.nextStep)
+                put("status", it.status)
+                put("createdDate", it.createdDate)
+                put("lastRemindedTs", it.lastRemindedTs)
+            })
+        }
+        prefs.edit().putString("idea_vault_json", arr.toString()).apply()
+    }
+
+    fun addIdea(
+        title: String,
+        details: String = "",
+        category: String = "CONTENT",
+        priority: Int = 1,
+        nextStep: String = ""
+    ): IdeaItem {
+        val item = IdeaItem(
+            id = UUID.randomUUID().toString(),
+            title = title.trim(),
+            details = details.trim(),
+            category = category.trim().uppercase(Locale.US).ifEmpty { "CONTENT" },
+            priority = priority.coerceIn(1, 2),
+            nextStep = nextStep.trim(),
+            status = "ACTIVE",
+            createdDate = todayKey(),
+            lastRemindedTs = 0L
+        )
+        val list = getIdeas().toMutableList()
+        list.add(0, item)
+        saveIdeas(list)
+        if (getLastIdeaAlertTs() == 0L) {
+            setLastIdeaAlertTs(System.currentTimeMillis())
+        }
+        return item
+    }
+
+    fun updateIdea(updated: IdeaItem) {
+        saveIdeas(getIdeas().map { if (it.id == updated.id) updated else it })
+    }
+
+    fun toggleIdeaDone(id: String) {
+        saveIdeas(getIdeas().map {
+            if (it.id == id) it.copy(status = if (it.status == "DONE") "ACTIVE" else "DONE") else it
+        })
+    }
+
+    fun markIdeaDone(id: String) {
+        saveIdeas(getIdeas().map { if (it.id == id) it.copy(status = "DONE") else it })
+    }
+
+    fun deleteIdea(id: String) {
+        saveIdeas(getIdeas().filterNot { it.id == id })
+    }
+
+    fun pickNextIdeaForAlert(excludeId: String = ""): IdeaItem? {
+        val all = getIdeas()
+        val active = all.filter { it.status != "DONE" && it.title.isNotBlank() }
+        if (active.isEmpty()) return null
+        val pool = if (active.size > 1 && excludeId.isNotBlank()) active.filterNot { it.id == excludeId } else active
+        val chosen = pool.sortedWith(
+            compareBy<IdeaItem> { it.lastRemindedTs }.thenByDescending { it.priority }
+        ).firstOrNull() ?: return null
+        val now = System.currentTimeMillis()
+        saveIdeas(all.map { if (it.id == chosen.id) it.copy(lastRemindedTs = now) else it })
+        return chosen.copy(lastRemindedTs = now)
+    }
+
+    fun isIdeaAlertsEnabled(): Boolean = prefs.getBoolean("idea_alerts_enabled", true)
+    fun setIdeaAlertsEnabled(v: Boolean) = prefs.edit().putBoolean("idea_alerts_enabled", v).apply()
+    fun getIdeaAlertIntervalMin(): Int = prefs.getInt("idea_alert_interval_min", 240).coerceIn(30, 720)
+    fun setIdeaAlertIntervalMin(m: Int) = prefs.edit().putInt("idea_alert_interval_min", m.coerceIn(30, 720)).apply()
+    fun getLastIdeaAlertTs(): Long = prefs.getLong("last_idea_alert_ts", 0L)
+    fun setLastIdeaAlertTs(ts: Long) = prefs.edit().putLong("last_idea_alert_ts", ts).apply()
+    fun isWithinIdeaActiveHours(): Boolean {
+        val cal = Calendar.getInstance()
+        val mins = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return mins in (9 * 60)..(22 * 60 + 30)
     }
 
     // ── Triggers & API Keys (Gemini + ElevenLabs) ───────────────────────────

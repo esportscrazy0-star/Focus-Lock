@@ -275,8 +275,9 @@ class TransformAccessibilityService : AccessibilityService() {
 
         val blockedApps = store.getBlockedApps()
 
-        // 3. INSTAGRAM PERMANENT 1:00 PM LOCK + DAILY CAP + HARDCORE
+        // 3. INSTAGRAM SCHEDULE + DAILY CAP + HARDCORE (Only when Instagram blocker toggle is ON!)
         if (store.isInstagramPkg(pkg)) {
+            if (!blockedApps.contains(pkg)) return
             ensureForegroundServiceAlive()
             if (store.isHardcoreActive()) {
                 triggerShield(pkg, "HARDCORE MODE ACTIVE", "Zero bypass until Hardcore timer finishes!", gateMode = null)

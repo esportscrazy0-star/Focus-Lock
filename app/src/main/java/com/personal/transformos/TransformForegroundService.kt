@@ -50,6 +50,11 @@ class TransformForegroundService : Service() {
         const val ACTION_ADD_WATER = "com.personal.transformos.ACTION_ADD_WATER"
         const val ACTION_REFRESH_HUD = "com.personal.transformos.ACTION_REFRESH_HUD"
         const val ACTION_ALARM_TICK = "com.personal.transformos.ACTION_ALARM_TICK"
+        const val IDEA_CHANNEL_ID = "transform_os_idea_sparks"
+        const val IDEA_NOTIF_ID = 9450
+        const val ACTION_TEST_IDEA_ALERT = "com.personal.transformos.ACTION_TEST_IDEA_ALERT"
+        const val ACTION_IDEA_NEXT = "com.personal.transformos.ACTION_IDEA_NEXT"
+        const val ACTION_IDEA_DONE = "com.personal.transformos.ACTION_IDEA_DONE"
     }
 
     private var lastUsageKickTs = 0L
@@ -186,7 +191,10 @@ class TransformForegroundService : Service() {
     private fun enforceViaUsageEngine(pkg: String) {
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
 
-        if (isWebOrSearchPkg(pkg) || store.isInstagramPkg(pkg)) {
+        val isInsta = store.isInstagramPkg(pkg)
+        val isBlocked = store.getBlockedApps().contains(pkg)
+
+        if (isWebOrSearchPkg(pkg) || (isInsta && isBlocked)) {
             if (!isAccessibilityRunning()) {
                 kickViaUsageEngine(pkg, null, "ACCESSIBILITY SHIELD OFF! Turn it back ON in Transformation OS.")
                 return
@@ -202,9 +210,7 @@ class TransformForegroundService : Service() {
             return
         }
 
-        val isInsta = store.isInstagramPkg(pkg)
-        val isBlocked = store.getBlockedApps().contains(pkg)
-        if (!isInsta && !isBlocked) return
+        if (!isBlocked) return
 
         if (isInsta) {
             syncExactDailyInstaUsage()
@@ -276,6 +282,11 @@ class TransformForegroundService : Service() {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         mgr.createNotificationChannel(alertCh)
+        val ideaCh = NotificationChannel(IDEA_CHANNEL_ID, "Idea Vault Smart Sparks", NotificationManager.IMPORTANCE_HIGH).apply {
+            enableVibration(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        mgr.createNotificationChannel(ideaCh)
 
         val notif = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -308,6 +319,23 @@ class TransformForegroundService : Service() {
                     refreshAllTimeHud()
                 } catch (_: Exception) {}
                 scheduleNextDozeAlarm(60_000L)
+            }
+            ACTION_TEST_IDEA_ALERT -> {
+                val specificId = intent.getStringExtra("specific_idea_id") ?: ""
+                fireIdeaSparkNotification(excludeId = "", specificId = specificId, isManual = true)
+            }
+            ACTION_IDEA_NEXT -> {
+                val prevId = intent.getStringExtra("idea_id") ?: ""
+                fireIdeaSparkNotification(excludeId = prevId, specificId = "", isManual = true)
+            }
+            ACTION_IDEA_DONE -> {
+                val doneId = intent.getStringExtra("idea_id") ?: ""
+                if (doneId.isNotBlank()) {
+                    store.markIdeaDone(doneId)
+                    VibrationHelper.success(this)
+                    try { getSystemService(NotificationManager::class.java).cancel(IDEA_NOTIF_ID) } catch (_: Exception) {}
+                    Toast.makeText(this, "✅ Idea marked DONE! Great execution!", Toast.LENGTH_SHORT).show()
+                }
             }
         }
         return START_STICKY
@@ -379,7 +407,7 @@ class TransformForegroundService : Service() {
 
         val day = store.getChallengeDay()
         val pct = store.getDailyProgressPct()
-        val instaState = if (store.isInstaLockedBefore1PM()) "Locked <1PM" else "${store.getInstaUsedMin()}/${store.getInstaDailyLimitMin()}m"
+        val instaState = when { !store.isAnyInstaBlocked() -> "Unblocked"; store.isInstaLockedBefore1PM() -> "Locked <1PM"; else -> "${store.getInstaUsedMin()}/${store.getInstaDailyLimitMin()}m" }
         val iconLabel = if (store.getStatusBarIconMode() == "PCT") "$pct%" else "D$day"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -578,5 +606,82 @@ class TransformForegroundService : Service() {
                 fireReliablePopup(i, 9003, "💧 Drink Water — Glass $g/$tot", "Drink 1 glass (${store.getWaterGlassMl()}ml) now!")
             }
         }
+
+        // 4. 💡 IDEA VAULT SMART SPARKS (Periodic Auto-Rotating Notification Alerts)
+        if (store.isIdeaAlertsEnabled() && store.isWithinIdeaActiveHours()) {
+            val activeIdeas = store.getIdeas().filter { it.status != "DONE" && it.title.isNotBlank() }
+            if (activeIdeas.isNotEmpty()) {
+                val intervalMs = store.getIdeaAlertIntervalMin() * 60_000L
+                val lastTs = store.getLastIdeaAlertTs()
+                val nowMs = System.currentTimeMillis()
+                if (lastTs == 0L) {
+                    store.setLastIdeaAlertTs(nowMs)
+                } else if (nowMs - lastTs >= intervalMs) {
+                    fireIdeaSparkNotification()
+                }
+            }
+        }
+    }
+
+    private fun fireIdeaSparkNotification(excludeId: String = "", specificId: String = "", isManual: Boolean = false) {
+        val idea = if (specificId.isNotBlank()) {
+            store.getIdeas().firstOrNull { it.id == specificId }
+        } else {
+            store.pickNextIdeaForAlert(excludeId)
+        }
+        if (idea == null) {
+            if (isManual) handler.post { Toast.makeText(this, "💡 Age Mind -> Idea Vault-e ekta active idea save koro!", Toast.LENGTH_SHORT).show() }
+            return
+        }
+        store.setLastIdeaAlertTs(System.currentTimeMillis())
+
+        val catIcon = when (idea.category) {
+            "CONTENT" -> "🎬"
+            "BUSINESS" -> "💰"
+            "DESIGN" -> "🎨"
+            "APP" -> "📱"
+            else -> "🧠"
+        }
+        val prioTag = if (idea.priority >= 2) "🔥 " else ""
+        val title = "💡 $prioTag[$catIcon ${idea.category}] ${idea.title}"
+        val parts = mutableListOf<String>()
+        if (idea.details.isNotBlank()) parts.add(idea.details)
+        if (idea.nextStep.isNotBlank()) parts.add("▶ Action Plan:\n${idea.nextStep}")
+        val body = if (parts.isEmpty()) "Ei idea-ta bhule jeo na — aaj 15 min diye prothom step nao!" else parts.joinToString("\n\n")
+
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra("open_tab", 3)
+        }
+        val openPi = PendingIntent.getActivity(this, 9451, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val doneIntent = Intent(this, TransformForegroundService::class.java).apply {
+            action = ACTION_IDEA_DONE
+            putExtra("idea_id", idea.id)
+        }
+        val donePi = PendingIntent.getService(this, 9452, doneIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val nextIntent = Intent(this, TransformForegroundService::class.java).apply {
+            action = ACTION_IDEA_NEXT
+            putExtra("idea_id", idea.id)
+        }
+        val nextPi = PendingIntent.getService(this, 9453, nextIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val notif = NotificationCompat.Builder(this, IDEA_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.btn_star_big_on)
+            .setContentTitle(title)
+            .setContentText(body.replace("\n", " "))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openPi)
+            .addAction(android.R.drawable.checkbox_on_background, "✅ Done", donePi)
+            .addAction(android.R.drawable.ic_media_next, "🔄 Next Idea", nextPi)
+            .build()
+
+        try {
+            getSystemService(NotificationManager::class.java).notify(IDEA_NOTIF_ID, notif)
+            VibrationHelper.tap(this)
+        } catch (_: Exception) {}
     }
 }

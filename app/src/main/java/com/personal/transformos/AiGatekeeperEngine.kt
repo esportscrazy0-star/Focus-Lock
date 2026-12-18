@@ -291,6 +291,22 @@ object AiGatekeeperEngine {
         else false to "Gemini Coach Error: $err (Settings ⚙ mein API key check karo)"
     }
 
+    fun expandIdeaToActionPlan(idea: IdeaItem, store: TransformStore): Pair<Boolean, String> {
+        val sys = """
+            You are a sharp, practical Startup, Content Creation & Execution Strategist.
+            Turn the user's raw idea into a crisp, realistic action plan in natural Banglish/Hinglish (max 4 short bullet points):
+            • Step 1 (Aaj 15 min-e ki korbe)
+            • Next 2 Steps (Execution roadmap)
+            • Growth / Income Angle (kivabe etake result-e convert korbe)
+            • Watchout (ekta common mistake ja avoid korte hobe)
+            Keep it super concrete, practical, and zero fluff.
+        """.trimIndent()
+        val prompt = "CATEGORY: ${idea.category}\nIDEA TITLE: ${idea.title}\nDETAILS: ${idea.details.ifBlank { "None" }}\nCURRENT NEXT STEP: ${idea.nextStep.ifBlank { "None" }}"
+        val (raw, err) = callGeminiDetailed(store.getGeminiKey(), sys, prompt, 340)
+        return if (raw != null) true to raw
+        else false to "Gemini API error: $err (Settings ⚙-e API key check koro)"
+    }
+
     // ── 3-TIER ESCALATION & 15-MIN COOLDOWN LOCK ─────────────────────────────
     fun recordAndGetAttemptTier(store: TransformStore, pkg: String): Int {
         val now = System.currentTimeMillis()
