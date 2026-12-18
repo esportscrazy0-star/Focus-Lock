@@ -343,6 +343,21 @@ class TransformAccessibilityService : AccessibilityService() {
 
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("inputmethod")) return
 
+        // 2C. 11:00 PM MANDATORY NIGHT RITUAL ENFORCER (Keep popup active until Full-Day Journey + Tomorrow's Routine complete!)
+        if (store.isNightRitualMandatoryWindow() && !NightRitualPopupActivity.isVisible) {
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastKickTs >= 5000L) {
+                lastKickTs = nowMs
+                try {
+                    startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra("mandatory", true)
+                    })
+                } catch (_: Exception) {}
+            }
+            return
+        }
+
         val blockedApps = store.getBlockedApps()
 
         // 3. INSTAGRAM SCHEDULE + DAILY CAP + HARDCORE (Only when Instagram blocker toggle is ON!)

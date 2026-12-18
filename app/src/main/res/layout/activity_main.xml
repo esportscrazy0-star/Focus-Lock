@@ -91,29 +91,21 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Weekly Video Target + Maa-er Ghor / Sopno 4-Time Pop-up -->
+                <!-- Weekly Video Target (2 YT Long + 2 YT Short + 2 Insta Short) + Maa-er Kosto 6x Pop-up -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card_gold">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🎬 VIDEO TARGET &amp; MAA-ER KOSTO (6x POP-UP)" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.04" />
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🎬 WEEKLY CONTENT TARGET &amp; MAA-ER KOSTO (6x)" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.04" />
                     </LinearLayout>
-                    <TextView android:id="@+id/tvVideoTargetSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Weekly: Long 0/2  •  Short 0/2" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvVideoTargetSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="YT Long 0/2  •  YT Short 0/2  •  Insta Short 0/2" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
                     <TextView android:id="@+id/tvDreamTimesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="6x Pop-ups: 09:00, 11:30, 14:00, 16:30, 19:30, 22:00 (ON)" android:textColor="#CBD5E1" android:textSize="11sp" />
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
-                        <Button android:id="@+id/btnAddLongVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_gold" android:text="+1 Long" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
-                        <Button android:id="@+id/btnAddShortVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_cyan" android:text="+1 Short" android:textAllCaps="false" android:textColor="#04101B" android:textSize="11sp" android:textStyle="bold" />
-                        <Button android:id="@+id/btnEditDreamPopups" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="⚙ Custom" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="11sp" />
-                        <Button android:id="@+id/btnTestDreamPopup" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="▶ Test" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" />
+                        <Button android:id="@+id/btnAddLongVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_gold" android:text="+1 YT Long" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAddShortVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_cyan" android:text="+1 YT Short" android:textAllCaps="false" android:textColor="#04101B" android:textSize="11sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnAddInstaShortVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:background="@drawable/bg_btn_purple" android:text="+1 Insta Short" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
                     </LinearLayout>
-                </LinearLayout>
-
-                <!-- 🎥 Self Video Recording Check-In (6x/Day Customizable) -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="12dp" android:padding="14dp" android:background="@drawable/bg_card_cyan">
-                    <TextView android:id="@+id/tvSelfVideoTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="🎥 SELF VIDEO DIARY (6x/DAY POP-UP)" android:textColor="#00E5FF" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.05" />
-                    <TextView android:id="@+id/tvSelfVideoSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Today: 0 / 6 recorded • 09:15, 12:00, 14:30, 17:00, 20:00, 22:30 (ON)" android:textColor="#CBD5E1" android:textSize="11sp" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
-                        <Button android:id="@+id/btnRecordSelfVideoNow" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1.2" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_gold" android:text="🎥 Record" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
-                        <Button android:id="@+id/btnViewSelfVideos" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="📂 Videos" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" android:textStyle="bold" />
-                        <Button android:id="@+id/btnEditSelfVideo" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="⚙ Times" android:textAllCaps="false" android:textColor="#00E5FF" android:textSize="11sp" android:textStyle="bold" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
+                        <Button android:id="@+id/btnEditDreamPopups" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="⚙ Custom Targets &amp; Times" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="11sp" />
+                        <Button android:id="@+id/btnTestDreamPopup" android:layout_width="wrap_content" android:layout_height="32dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_surface" android:text="▶ Test" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -141,10 +133,12 @@
                 </LinearLayout>
 
                 <!-- Dynamic Daily Routine Header & List -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="18dp" android:layout_marginBottom="10dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="18dp" android:layout_marginBottom="4dp">
                     <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="TODAY'S ROUTINE" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" android:letterSpacing="0.06" />
-                    <Button android:id="@+id/btnAddRoutine" android:layout_width="wrap_content" android:layout_height="34dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_gold" android:text="+ Add Task" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
+                    <Button android:id="@+id/btnPlanTomorrowRoutine" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:paddingHorizontal="10dp" android:background="@drawable/bg_btn_surface" android:text="🌙 Kal-er Plan" android:textAllCaps="false" android:textColor="#00E5FF" android:textSize="11sp" android:textStyle="bold" />
+                    <Button android:id="@+id/btnAddRoutine" android:layout_width="wrap_content" android:layout_height="34dp" android:paddingHorizontal="12dp" android:background="@drawable/bg_btn_gold" android:text="+ Add Task" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
                 </LinearLayout>
+                <TextView android:id="@+id/tvTomorrowRoutineStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:text="🌙 11:00 PM Mandatory Night Check: Journey → Tomorrow's Routine" android:textColor="#94A3B8" android:textSize="11sp" />
 
                 <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvRoutine" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" />
             </LinearLayout>
@@ -231,8 +225,8 @@
                         <Button android:id="@+id/btnWater4L" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="4.0 L" android:textColor="#FFFFFF" android:textSize="11sp" />
                     </LinearLayout>
                                         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
-                        <Button android:id="@+id/btnWaterStartHr" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="Start: 7:00 AM" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" />
-                        <Button android:id="@+id/btnWaterEndHr" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="Stop: 9:00 PM" android:textAllCaps="false" android:textColor="#FDA4AF" android:textSize="11sp" />
+                        <Button android:id="@+id/btnWaterStartHr" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="Start: 9:00 AM" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" />
+                        <Button android:id="@+id/btnWaterEndHr" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="Stop: 12:00 AM" android:textAllCaps="false" android:textColor="#FDA4AF" android:textSize="11sp" />
                     </LinearLayout>
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
                         <Button android:id="@+id/btnIntAuto" android:layout_width="0dp" android:layout_height="30dp" android:layout_weight="1" android:layout_marginEnd="4dp" android:background="@drawable/bg_btn_surface" android:text="Auto" android:textAllCaps="false" android:textColor="#00E5FF" android:textSize="10sp" />
@@ -256,11 +250,7 @@
         <ScrollView android:id="@+id/tabMind" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="16dp" android:visibility="gone">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
 
-                <!-- Mind / Voice Vault Switcher -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="12dp">
-                    <Button android:id="@+id/btnSubMindFromMind" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_gold" android:text="🧠 Mind Journal" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
-                    <Button android:id="@+id/btnSubVoiceFromMind" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="🎙 Voice Vault" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="12sp" android:textStyle="bold" />
-                </LinearLayout>
+
 
                 <!-- Yesterday's Mistakes Zero-Repeat Warning -->
                 <LinearLayout android:id="@+id/boxYesterdayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:layout_marginBottom="14dp" android:background="@drawable/bg_card_rose" android:visibility="gone">
@@ -312,24 +302,7 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- ══ TAB 5: VOICE (TEXT-TO-VOICE SECTION VAULT 1, 2, 3, 4...) ══ -->
-                <LinearLayout android:id="@+id/tabVoice" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="14dp" android:visibility="gone">
-            <!-- Mind / Voice Vault Switcher -->
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginBottom="10dp">
-                <Button android:id="@+id/btnSubMindFromVoice" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="🧠 Mind Journal" android:textAllCaps="false" android:textColor="#CBD5E1" android:textSize="12sp" android:textStyle="bold" />
-                <Button android:id="@+id/btnSubVoiceFromVoice" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_btn_gold" android:text="🎙 Voice Vault" android:textAllCaps="false" android:textColor="#05070E" android:textSize="12sp" android:textStyle="bold" />
-            </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp" android:background="@drawable/bg_card_purple">
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🎙 Text-to-Voice Section Vault (1, 2, 3, 4...)" android:textColor="#DDD6FE" android:textSize="15sp" android:textStyle="bold" />
-                <TextView android:id="@+id/tvVoiceVaultSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="#94A3B8" android:textSize="12sp" />
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
-                    <Button android:id="@+id/btnAddVoiceSection" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:background="@drawable/bg_btn_gold" android:text="+ Add Section" android:textAllCaps="false" android:textColor="#05070E" android:textStyle="bold" />
-                    <Button android:id="@+id/btnElevenSettings" android:layout_width="wrap_content" android:layout_height="40dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_surface" android:text="⚡ ElevenLabs Key" android:textAllCaps="false" android:textColor="#DDD6FE" android:textSize="12sp" />
-                </LinearLayout>
-            </LinearLayout>
 
-            <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvVoiceSections" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="10dp" />
-        </LinearLayout>
         <!-- TAB 5: DEDICATED GYM & 6-MONTH BODY TRANSFORMATION SYSTEM -->
         <ScrollView android:id="@+id/tabGym" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:fillViewport="true">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp" android:paddingBottom="28dp">

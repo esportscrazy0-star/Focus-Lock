@@ -18,6 +18,7 @@ class RoutineAdapter(
         val cb: CheckBox = v.findViewById(R.id.cbRoutineDone)
         val title: TextView = v.findViewById(R.id.tvRoutineTitle)
         val pillar: TextView = v.findViewById(R.id.tvRoutinePillar)
+        val details: TextView = v.findViewById(R.id.tvRoutineDetails)
         val btnDel: TextView = v.findViewById(R.id.btnRoutineDel)
     }
 
@@ -29,7 +30,13 @@ class RoutineAdapter(
     override fun onBindViewHolder(h: VH, pos: Int) {
         val item = items[pos]
         h.title.text = item.title
-        h.pillar.text = item.pillar
+        h.pillar.text = if (item.timeSlot.isNotBlank()) "⏰ ${item.timeSlot}  •  ${item.pillar}" else item.pillar
+        if (item.details.isNotBlank()) {
+            h.details.visibility = View.VISIBLE
+            h.details.text = item.details
+        } else {
+            h.details.visibility = View.GONE
+        }
         h.title.paintFlags = if (item.done) (h.title.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG) else (h.title.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv())
         h.title.alpha = if (item.done) 0.55f else 1.0f
 

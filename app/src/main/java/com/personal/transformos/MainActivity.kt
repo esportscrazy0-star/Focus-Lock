@@ -11,14 +11,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.MediaPlayer
-import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -42,31 +39,22 @@ import androidx.recyclerview.widget.RecyclerView
 import java.io.File
 import java.util.Locale
 
-class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var store: TransformStore
     private lateinit var dpm: DevicePolicyManager
     private lateinit var adminComponent: ComponentName
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var mediaPlayer: MediaPlayer? = null
-    private var mediaRecorder: MediaRecorder? = null
-    private var recordingSectionId: String? = null
-    private var recordingFilePath: String? = null
-
     // 5 Main Tabs
     private lateinit var tabHome: ScrollView
     private lateinit var tabShield: LinearLayout
     private lateinit var tabRemind: androidx.core.widget.NestedScrollView
     private lateinit var tabMind: ScrollView
-    private lateinit var tabVoice: LinearLayout
     private lateinit var tabGym: ScrollView
     private lateinit var tvAstagCount: TextView
     private lateinit var pbAstag: ProgressBar
     private lateinit var tvVideoTargetSummary: TextView
     private lateinit var tvDreamTimesSummary: TextView
-    private lateinit var tvSelfVideoTitle: TextView
-    private lateinit var tvSelfVideoSummary: TextView
+    private lateinit var tvTomorrowRoutineStatus: TextView
     private lateinit var tvGymWeightStatus: TextView
     private lateinit var tvGymDaysProgress: TextView
     private lateinit var pbGymDays: ProgressBar
@@ -147,10 +135,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var btnIdeaFilterDone: Button
     private var ideaFilterMode: String = "ACTIVE" // ACTIVE, HIGH, DONE
 
-    // TAB 5: VOICE (Text-to-Voice Section Vault 1, 2, 3, 4...)
-    private lateinit var tvVoiceVaultSub: TextView
-    private lateinit var rvVoiceSections: RecyclerView
-    private lateinit var voiceAdapter: VoiceSectionAdapter
+
 
     // Media Picker Callback for New Media Reminder Dialog
     private var pendingMediaCallback: ((Uri, String) -> Unit)? = null
@@ -207,7 +192,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         store.ensureInitializedAndRollover()
         dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         adminComponent = ComponentName(this, TransformDeviceAdminReceiver::class.java)
-        tts = TextToSpeech(this, this)
 
         bindViews()
         setupListeners()
@@ -216,7 +200,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         loadApps()
 
         val reqTab = intent?.getIntExtra("open_tab", 0) ?: 0
-        switchTab(if (reqTab in 0..5) reqTab else 0)
+        switchTab(if (reqTab in 0..4) reqTab else 0)
         refreshUI()
     }
 
@@ -224,17 +208,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         super.onNewIntent(intent)
         setIntent(intent)
         val reqTab = intent.getIntExtra("open_tab", -1)
-        if (reqTab in 0..5) {
+        if (reqTab in 0..4) {
             switchTab(reqTab)
             refreshUI()
-        }
-    }
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            ttsReady = true
-            tts?.language = Locale("en", "IN")
-            tts?.setSpeechRate(1.0f)
         }
     }
 
@@ -243,28 +219,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         refreshUI()
     }
 
-    override fun onDestroy() {
-        stopAudioPlayback()
-        stopOwnVoiceRecording(save = false)
-        tts?.stop()
-        tts?.shutdown()
-        super.onDestroy()
-    }
-
     private fun bindViews() {
         tvHeaderDay = findViewById(R.id.tvHeaderDay)
         tabHome = findViewById(R.id.tabHome)
         tabShield = findViewById(R.id.tabShield)
         tabRemind = findViewById(R.id.tabRemind)
         tabMind = findViewById(R.id.tabMind)
-        tabVoice = findViewById(R.id.tabVoice)
         tabGym = findViewById(R.id.tabGym)
         tvAstagCount = findViewById(R.id.tvAstagCount)
         pbAstag = findViewById(R.id.pbAstag)
         tvVideoTargetSummary = findViewById(R.id.tvVideoTargetSummary)
         tvDreamTimesSummary = findViewById(R.id.tvDreamTimesSummary)
-        tvSelfVideoTitle = findViewById(R.id.tvSelfVideoTitle)
-        tvSelfVideoSummary = findViewById(R.id.tvSelfVideoSummary)
+        tvTomorrowRoutineStatus = findViewById(R.id.tvTomorrowRoutineStatus)
         tvGymWeightStatus = findViewById(R.id.tvGymWeightStatus)
         tvGymDaysProgress = findViewById(R.id.tvGymDaysProgress)
         pbGymDays = findViewById(R.id.pbGymDays)
@@ -338,8 +304,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         btnIdeaFilterHigh = findViewById(R.id.btnIdeaFilterHigh)
         btnIdeaFilterDone = findViewById(R.id.btnIdeaFilterDone)
 
-        tvVoiceVaultSub = findViewById(R.id.tvVoiceVaultSub)
-        rvVoiceSections = findViewById(R.id.rvVoiceSections)
 
         etWorkLog.setText(store.getTodayWorkLog())
     }
@@ -495,7 +459,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             store.setWaterStartHour(next); refreshUI()
         }
         btnWaterEndHr.setOnClickListener {
-            val next = if (store.getWaterEndHour() >= 22) 19 else store.getWaterEndHour() + 1
+            val next = if (store.getWaterEndHour() >= 24) 19 else store.getWaterEndHour() + 1
             store.setWaterEndHour(next); refreshUI()
         }
         findViewById<Button>(R.id.btnIntAuto).setOnClickListener { store.setWaterCustomIntervalMin(0); refreshUI() }
@@ -599,9 +563,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     .setNegativeButton("Cancel", null).show()
             }
         }
-        findViewById<Button>(R.id.btnSubVoiceFromMind).setOnClickListener { switchTab(5) }
-        findViewById<Button>(R.id.btnSubMindFromVoice).setOnClickListener { switchTab(3) }
-
         // Astagfirullah 1000x Daily Counter
         findViewById<Button>(R.id.btnAstag1).setOnClickListener { store.addAstag(1); VibrationHelper.tap(this); refreshUI() }
         findViewById<Button>(R.id.btnAstag10).setOnClickListener { store.addAstag(10); VibrationHelper.tap(this); refreshUI() }
@@ -609,22 +570,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<Button>(R.id.btnAstag100).setOnClickListener { store.addAstag(100); VibrationHelper.success(this); refreshUI() }
         findViewById<Button>(R.id.btnAstagReset).setOnClickListener { store.resetAstagToday(); refreshUI() }
 
-        // Video Target & Maa-er Ghor 4x Custom Pop-up
+        // Weekly Content Target (2 YT Long + 2 YT Short + 2 Insta Short) & Maa-er Kosto 6x Pop-up
         findViewById<Button>(R.id.btnAddLongVid).setOnClickListener { store.addWeeklyLongDone(1); VibrationHelper.success(this); refreshUI() }
         findViewById<Button>(R.id.btnAddShortVid).setOnClickListener { store.addWeeklyShortDone(1); VibrationHelper.success(this); refreshUI() }
+        findViewById<Button>(R.id.btnAddInstaShortVid).setOnClickListener { store.addWeeklyInstaShortDone(1); VibrationHelper.success(this); refreshUI() }
         findViewById<Button>(R.id.btnEditDreamPopups).setOnClickListener { showDreamPopupCustomizerDialog() }
         findViewById<Button>(R.id.btnTestDreamPopup).setOnClickListener {
             startActivity(Intent(this, DreamPopupActivity::class.java).putExtra("slot", "TEST DREAM CHECK"))
         }
-        // Self Video Recording Check-In (6x/Day Customizable)
-        findViewById<Button>(R.id.btnRecordSelfVideoNow).setOnClickListener {
-            startActivity(Intent(this, SelfVideoPopupActivity::class.java).apply {
-                putExtra("slot", "MANUAL VIDEO CHECK-IN")
-                putExtra("manual_launch", true)
+
+        // Plan Tomorrow's Routine / Preview 11 PM Night Ritual
+        findViewById<Button>(R.id.btnPlanTomorrowRoutine).setOnClickListener {
+            startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
+                putExtra("mandatory", false)
+                putExtra("start_step", 2)
             })
         }
-        findViewById<Button>(R.id.btnViewSelfVideos).setOnClickListener { showSelfVideoVaultDialog() }
-        findViewById<Button>(R.id.btnEditSelfVideo).setOnClickListener { showSelfVideoCustomizerDialog() }
 
         // Gym Section: Default to today's day of week
         selectedGymDay = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
@@ -692,28 +653,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }.start()
         }
 
-        // ── TAB 5: VOICE (Text-to-Voice Vault 1, 2, 3, 4...) ─────────────────
-        findViewById<Button>(R.id.btnAddVoiceSection).setOnClickListener { showAddVoiceSectionDialog() }
-        findViewById<Button>(R.id.btnElevenSettings).setOnClickListener { showApiAndSettingsDialog() }
 
-        rvVoiceSections.layoutManager = LinearLayoutManager(this)
-        voiceAdapter = VoiceSectionAdapter(
-            emptyList(),
-            onPlay = { sec -> playVoiceSection(sec) },
-            onElevenLabs = { sec -> generateElevenLabsForSection(sec) },
-            onRecordOwn = { sec -> toggleOwnVoiceRecording(sec) },
-            onDelete = { sec ->
-                AlertDialog.Builder(this)
-                    .setTitle("Delete Section #${sec.sectionNumber}?")
-                    .setMessage("Remove '${sec.name}'?")
-                    .setPositiveButton("Delete") { _, _ ->
-                        if (sec.audioPath.isNotEmpty()) try { File(sec.audioPath).delete() } catch (_: Exception) {}
-                        store.deleteVoiceSection(sec.id); refreshUI()
-                    }
-                    .setNegativeButton("Cancel", null).show()
-            }
-        )
-        rvVoiceSections.adapter = voiceAdapter
     }
 
     private fun setInstaPreset(min: Int) {
@@ -743,22 +683,32 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun showAddRoutineDialog() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 12) }
-        val etTask = EditText(this).apply { hint = "Routine task (e.g. Tongue Twister 10m, 50 Pushups)" }
-        val pillars = arrayOf("SPEAKING", "VOICE", "SKILL", "CONTENT", "BODY", "LOOK", "MIND", "STUDY", "DEEN", "MONEY", "BUSINESS", "DISCIPLINE")
+        var pickedTimeSlot = ""
+        val btnTime = Button(this).apply { text = "⏰ Pick Time (Optional)" }
+        btnTime.setOnClickListener {
+            TimePickerDialog(this, { _, hr, min ->
+                pickedTimeSlot = format12HourAmPm(hr, min)
+                btnTime.text = "⏰ $pickedTimeSlot"
+            }, 9, 0, false).show()
+        }
+        val etTask = EditText(this).apply { hint = "Task Title (e.g. GTA 6 video script, 50 Pushups)" }
+        val etDetails = EditText(this).apply { hint = "Details / Notes (optional — exact target)" }
+        val pillars = arrayOf("CONTENT", "BUSINESS", "BODY", "STUDY", "DEEN", "MONEY", "LOOK", "SKILL", "MIND", "DISCIPLINE")
         var pIdx = 0
         val btnPillar = Button(this).apply { text = "Preset Pillar: ${pillars[pIdx]} (Tap to change)" }
         btnPillar.setOnClickListener { pIdx = (pIdx + 1) % pillars.size; btnPillar.text = "Preset Pillar: ${pillars[pIdx]}" }
-        val etCustomPillar = EditText(this).apply { hint = "Or type ANY custom pillar (e.g. COMMUNICATION, EDITING)" }
-        lay.addView(etTask); lay.addView(btnPillar); lay.addView(etCustomPillar)
+        val etCustomPillar = EditText(this).apply { hint = "Or type ANY custom pillar (e.g. EDITING, THUMBNAIL)" }
+        lay.addView(btnTime); lay.addView(etTask); lay.addView(etDetails); lay.addView(btnPillar); lay.addView(etCustomPillar)
 
         AlertDialog.Builder(this)
-            .setTitle("+ Add Daily Routine Task")
-            .setView(lay)
+            .setTitle("+ Add Today's Detailed Task")
+            .setView(ScrollView(this).apply { addView(lay) })
             .setPositiveButton("ADD") { _, _ ->
                 val t = etTask.text.toString().trim()
+                val det = etDetails.text.toString().trim()
                 val customP = etCustomPillar.text.toString().trim().uppercase(Locale.US)
                 val finalPillar = if (customP.isNotEmpty()) customP else pillars[pIdx]
-                if (t.isNotEmpty()) { store.addRoutineTask(t, finalPillar); refreshUI() }
+                if (t.isNotEmpty()) { store.addRoutineTask(t, finalPillar, pickedTimeSlot, det); refreshUI() }
             }
             .setNegativeButton("Cancel", null).show()
     }
@@ -885,226 +835,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }.show()
     }
 
-    private fun showAddVoiceSectionDialog() {
-        val nextNum = store.getVoiceSections().size + 1
-        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
-        val etName = EditText(this).apply { hint = "Section #$nextNum Name (e.g. Morning Affirmation)" }
-        val etText = EditText(this).apply { hint = "Write text to speak & save in Section #$nextNum..."; minLines = 3 }
-        lay.addView(etName); lay.addView(etText)
-
-        AlertDialog.Builder(this)
-            .setTitle("+ Add Voice Section #$nextNum")
-            .setView(lay)
-            .setPositiveButton("SAVE SECTION") { _, _ ->
-                val t = etText.text.toString().trim()
-                if (t.isNotEmpty()) {
-                    val sec = store.addVoiceSection(etName.text.toString(), t)
-                    refreshUI()
-                    if (store.getElevenLabsKey().isNotEmpty()) {
-                        generateElevenLabsForSection(sec)
-                    } else {
-                        Toast.makeText(this, "Section #${sec.sectionNumber} Saved! Tap Play, ElevenLabs, or Rec My Voice.", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-            .setNegativeButton("Cancel", null).show()
-    }
-
-    private fun playVoiceSection(sec: VoiceSection) {
-        stopAudioPlayback()
-        if (sec.audioPath.isNotEmpty() && File(sec.audioPath).exists()) {
-            try {
-                mediaPlayer = MediaPlayer().apply {
-                    setDataSource(sec.audioPath)
-                    prepare()
-                    start()
-                    setOnCompletionListener { stopAudioPlayback() }
-                }
-                Toast.makeText(this, "▶ Playing #${sec.sectionNumber}: ${sec.name}", Toast.LENGTH_SHORT).show()
-                return
-            } catch (_: Exception) {}
-        }
-        if (ttsReady && sec.text.isNotBlank()) {
-            tts?.speak(sec.text, TextToSpeech.QUEUE_FLUSH, null, "voice_sec_${sec.id}")
-            Toast.makeText(this, "🔊 Speaking #${sec.sectionNumber}: ${sec.name}", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(this, "Audio engine warming up—tap Play again.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun stopAudioPlayback() {
-        try { mediaPlayer?.stop(); mediaPlayer?.release() } catch (_: Exception) {}
-        mediaPlayer = null
-        try { tts?.stop() } catch (_: Exception) {}
-    }
-
-    private fun generateElevenLabsForSection(sec: VoiceSection) {
-        if (store.getElevenLabsKey().isEmpty()) {
-            Toast.makeText(this, "Age Settings (⚙)-e giye ElevenLabs API Key save koro!", Toast.LENGTH_LONG).show()
-            showApiAndSettingsDialog()
-            return
-        }
-        Toast.makeText(this, "Generating ElevenLabs MP3 for #${sec.sectionNumber}...", Toast.LENGTH_SHORT).show()
-        Thread {
-            val (path, msg) = ElevenLabsClient.generateAndSaveMp3(
-                this, store.getElevenLabsKey(), store.getElevenLabsVoiceId(), sec.text, sec.id
-            )
-            runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread;
-                if (path != null) {
-                    store.updateVoiceSectionAudio(sec.id, path, "ELEVENLABS")
-                    VibrationHelper.success(this)
-                    refreshUI()
-                }
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-            }
-        }.start()
-    }
-
-    private fun toggleOwnVoiceRecording(sec: VoiceSection) {
-        if (recordingSectionId != null) {
-            stopOwnVoiceRecording(save = true)
-            refreshUI()
-            return
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 202)
-            Toast.makeText(this, "Allow Mic permission, then tap Rec again!", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            stopAudioPlayback()
-            val dir = File(filesDir, "voice_vault").apply { mkdirs() }
-            val outFile = File(dir, "own_${sec.id}.m4a")
-            @Suppress("DEPRECATION")
-            val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else MediaRecorder()
-            rec.setAudioSource(MediaRecorder.AudioSource.MIC)
-            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            rec.setOutputFile(outFile.absolutePath)
-            rec.prepare()
-            rec.start()
-            mediaRecorder = rec
-            recordingSectionId = sec.id
-            recordingFilePath = outFile.absolutePath
-            VibrationHelper.tap(this)
-
-            AlertDialog.Builder(this)
-                .setTitle("🎙 Recording Your Real Voice — #${sec.sectionNumber}")
-                .setMessage("Read aloud:\n\n\"${sec.text}\"")
-                .setCancelable(false)
-                .setPositiveButton("⏹ STOP & SAVE VOICE") { _, _ ->
-                    stopOwnVoiceRecording(save = true)
-                    VibrationHelper.success(this)
-                    refreshUI()
-                }
-                .setNegativeButton("Cancel") { _, _ -> stopOwnVoiceRecording(save = false) }
-                .show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Mic error: ${e.message}", Toast.LENGTH_LONG).show()
-            stopOwnVoiceRecording(save = false)
-        }
-    }
-
-    private fun stopOwnVoiceRecording(save: Boolean) {
-        val secId = recordingSectionId
-        val path = recordingFilePath
-        try { mediaRecorder?.stop(); mediaRecorder?.release() } catch (_: Exception) {}
-        mediaRecorder = null; recordingSectionId = null; recordingFilePath = null
-        if (save && secId != null && path != null && File(path).exists()) {
-            store.updateVoiceSectionAudio(secId, path, "RECORDED")
-            Toast.makeText(this, "✅ Your real voice saved to Section!", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showSelfVideoCustomizerDialog() {
-        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
-        val etTimes = EditText(this).apply {
-            hint = "Comma-separated 24h HH:mm (e.g. 09:15,12:00,14:30,17:00,20:00,22:30)"
-            setText(store.getSelfVideoTimes().joinToString(","))
-        }
-        val etPrompt = EditText(this).apply {
-            hint = "Popup question / prompt"
-            minLines = 3
-            setText(store.getSelfVideoPrompt())
-        }
-        val cbOn = CheckBox(this).apply {
-            text = "Enable Daily Self-Video Check-In Pop-ups"
-            isChecked = store.isSelfVideoEnabled()
-        }
-        val btnTestPop = Button(this).apply {
-            text = "▶ Test Self-Video Pop-up + Vibration"
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, SelfVideoPopupActivity::class.java).putExtra("slot", "TEST VIDEO POP-UP"))
-            }
-        }
-        lay.addView(TextView(this).apply { text = "Daily Pop-up Times (24h HH:mm — add 1 to 12 times):" }); lay.addView(etTimes)
-        lay.addView(TextView(this).apply { text = "Camera Prompt Message:" }); lay.addView(etPrompt)
-        lay.addView(cbOn); lay.addView(btnTestPop)
-
-        val scroll = ScrollView(this).apply { addView(lay) }
-        AlertDialog.Builder(this)
-            .setTitle("🎥 Customize Self-Video Check-Ins")
-            .setView(scroll)
-            .setPositiveButton("Save") { _, _ ->
-                val parsed = etTimes.text.toString().split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
-                if (parsed.isNotEmpty()) store.setSelfVideoTimes(parsed)
-                store.setSelfVideoPrompt(etPrompt.text.toString())
-                store.setSelfVideoEnabled(cbOn.isChecked)
-                Toast.makeText(this, "✅ Self-Video Schedule Saved (${store.getSelfVideoTimes().size}x/day)!", Toast.LENGTH_SHORT).show()
-                refreshUI()
-            }
-            .setNegativeButton("Cancel", null).show()
-    }
-
-    private fun showSelfVideoVaultDialog() {
-        val arr = store.getSelfVideoRecords()
-        if (arr.length() == 0) {
-            Toast.makeText(this, "Ekhono kono private self-video record kora hoyni! '🎥 Record' tap koro.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val labels = Array(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            "🔒 Day ${o.optInt("day")} • ${o.optString("date")} ${o.optString("time")} (${o.optString("slot")})"
-        }
-        AlertDialog.Builder(this)
-            .setTitle("🔒 Private Video Vault (${arr.length()} hidden videos)")
-            .setItems(labels) { _, which ->
-                val path = arr.getJSONObject(which).optString("path")
-                val f = java.io.File(path)
-                if (f.exists()) {
-                    try {
-                        val uri = androidx.core.content.FileProvider.getUriForFile(this, "${packageName}.fileprovider", f)
-                        val playIntent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "video/mp4")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        startActivity(playIntent)
-                    } catch (_: Exception) {
-                        Toast.makeText(this, "No video player found to open private video.", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    Toast.makeText(this, "Video file not found in private vault.", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNeutralButton("🧹 Hide Old Gallery Copies") { _, _ ->
-                try {
-                    val deleted = contentResolver.delete(
-                        android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                        "${android.provider.MediaStore.Video.Media.RELATIVE_PATH} LIKE ?",
-                        arrayOf("%TransformationOS_Diary%")
-                    )
-                    Toast.makeText(this, "🧹 Removed $deleted video(s) from Gallery! App vault copies stay safe.", Toast.LENGTH_LONG).show()
-                } catch (_: Exception) {
-                    Toast.makeText(this, "Gallery -> Albums -> TransformationOS_Diary folder-ta delete kore dao.", Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton("Close", null).show()
-    }
-
     private fun showDreamPopupCustomizerDialog() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
-        val etLong = EditText(this).apply { hint = "Weekly Long Videos Target (e.g. 2)"; setText(store.getWeeklyLongTarget().toString()) }
-        val etShort = EditText(this).apply { hint = "Weekly Short Videos Target (e.g. 2)"; setText(store.getWeeklyShortTarget().toString()) }
+        val etLong = EditText(this).apply { hint = "Weekly YT Long Target (e.g. 2)"; setText(store.getWeeklyLongTarget().toString()) }
+        val etShort = EditText(this).apply { hint = "Weekly YT Short Target (e.g. 2)"; setText(store.getWeeklyShortTarget().toString()) }
+        val etInstaShort = EditText(this).apply { hint = "Weekly Insta Short Target (e.g. 2)"; setText(store.getWeeklyInstaShortTarget().toString()) }
         val etTimes = EditText(this).apply {
             hint = "6 Pop-up Times (HH:mm, comma separated)"
             setText(store.getDreamPopupTimes().joinToString(","))
@@ -1119,8 +854,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             text = "Enable 6x Daily Maa-er Kosto Pop-ups"
             isChecked = store.isDreamPopupsEnabled()
         }
-        lay.addView(TextView(this).apply { text = "Weekly Long Video Target:" }); lay.addView(etLong)
-        lay.addView(TextView(this).apply { text = "Weekly Short Video Target:" }); lay.addView(etShort)
+        lay.addView(TextView(this).apply { text = "Weekly YouTube Long Target:" }); lay.addView(etLong)
+        lay.addView(TextView(this).apply { text = "Weekly YouTube Short Target:" }); lay.addView(etShort)
+        lay.addView(TextView(this).apply { text = "Weekly Instagram Short Target:" }); lay.addView(etInstaShort)
         lay.addView(TextView(this).apply { text = "6 Daily Pop-up Times (24h HH:mm):" }); lay.addView(etTimes)
         lay.addView(TextView(this).apply { text = "Aman's Emotional Maa-er Kosto Message:" }); lay.addView(etMsg)
         lay.addView(cbOn)
@@ -1132,6 +868,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .setPositiveButton("Save") { _, _ ->
                 etLong.text.toString().toIntOrNull()?.let { store.setWeeklyLongTarget(it) }
                 etShort.text.toString().toIntOrNull()?.let { store.setWeeklyShortTarget(it) }
+                etInstaShort.text.toString().toIntOrNull()?.let { store.setWeeklyInstaShortTarget(it) }
                 val parsed = etTimes.text.toString().split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
                 if (parsed.isNotEmpty()) store.setDreamPopupTimes(parsed.take(6))
                 store.setDreamPopupMessage(etMsg.text.toString())
@@ -1610,10 +1347,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
         val tv1 = TextView(this).apply { text = "AI API Key (Gemini / Groq / OpenRouter):" }
         val etGem = EditText(this).apply { setText(store.getGeminiKey()); hint = "AIzaSy..." }
-        val tv2 = TextView(this).apply { text = "\nElevenLabs Free API Key (For Voice Vault MP3):" }
-        val etElKey = EditText(this).apply { setText(store.getElevenLabsKey()); hint = "sk_..." }
-        val tv3 = TextView(this).apply { text = "\nElevenLabs Voice ID (Default: Adam, or paste cloned Voice ID):" }
-        val etElVoice = EditText(this).apply { setText(store.getElevenLabsVoiceId()); hint = "pNInz6obpgDQGcFmaJgB" }
+
         val btnTestGem = Button(this).apply { text = "⚡ Test Gemini API Key" }
         btnTestGem.setOnClickListener {
             val k = etGem.text.toString().trim()
@@ -1660,7 +1394,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(8, 12, 8, 12)
             textSize = 12f
         }
-        lay.addView(btnOtaUpdate); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(tv2); lay.addView(etElKey); lay.addView(tv3); lay.addView(etElVoice); lay.addView(btnPerm)
+        val btnTestNight = Button(this).apply { text = "🌙 Test 11:00 PM Night Ritual (Journey → Routine)" }
+        btnTestNight.setOnClickListener {
+            startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
+                putExtra("mandatory", false)
+                putExtra("start_step", 1)
+            })
+        }
+        lay.addView(btnOtaUpdate); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(btnTestNight); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(btnPerm)
 
         val scrollWrap = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
@@ -1668,8 +1409,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .setView(scrollWrap)
             .setPositiveButton("SAVE") { _, _ ->
                 store.setGeminiKey(etGem.text.toString())
-                store.setElevenLabsKey(etElKey.text.toString())
-                store.setElevenLabsVoiceId(etElVoice.text.toString())
                 Toast.makeText(this, "API Keys & Settings Saved!", Toast.LENGTH_SHORT).show()
                 refreshUI()
             }
@@ -1724,11 +1463,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tabRemind.visibility = if (idx == 2) View.VISIBLE else View.GONE
         tabMind.visibility = if (idx == 3) View.VISIBLE else View.GONE
         tabGym.visibility = if (idx == 4) View.VISIBLE else View.GONE
-        tabVoice.visibility = if (idx == 5) View.VISIBLE else View.GONE
-        val highlightIdx = if (idx == 5) 3 else idx
         navButtons.forEachIndexed { i, b ->
-            b.setBackgroundResource(if (i == highlightIdx) R.drawable.bg_nav_active else android.R.color.transparent)
-            b.setTextColor(ContextCompat.getColor(this, if (i == highlightIdx) android.R.color.white else android.R.color.darker_gray))
+            b.setBackgroundResource(if (i == idx) R.drawable.bg_nav_active else android.R.color.transparent)
+            b.setTextColor(ContextCompat.getColor(this, if (i == idx) android.R.color.white else android.R.color.darker_gray))
         }
     }
 
@@ -1765,12 +1502,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val astag = store.getAstagToday()
         tvAstagCount.text = "$astag / 1000"
         pbAstag.progress = astag.coerceAtMost(1000)
-        tvVideoTargetSummary.text = "Weekly: Long ${store.getWeeklyLongDone()}/${store.getWeeklyLongTarget()}  •  Short ${store.getWeeklyShortDone()}/${store.getWeeklyShortTarget()}"
+        tvVideoTargetSummary.text = "YT Long ${store.getWeeklyLongDone()}/${store.getWeeklyLongTarget()}  •  YT Short ${store.getWeeklyShortDone()}/${store.getWeeklyShortTarget()}  •  Insta Short ${store.getWeeklyInstaShortDone()}/${store.getWeeklyInstaShortTarget()}"
         tvDreamTimesSummary.text = "6x Pop-ups: ${store.getDreamPopupTimes().joinToString(", ")} (${if (store.isDreamPopupsEnabled()) "ON" else "OFF"})"
-        val svTimes = store.getSelfVideoTimes()
-        val svToday = store.getSelfVideosTodayCount()
-        tvSelfVideoTitle.text = "🎥 SELF VIDEO DIARY (${svTimes.size}x/DAY POP-UP)"
-        tvSelfVideoSummary.text = "Today: $svToday / ${svTimes.size} recorded • ${svTimes.joinToString(", ")} (${if (store.isSelfVideoEnabled()) "ON" else "OFF"})"
+        val tomCount = store.getTomorrowRoutineTasks().size
+        tvTomorrowRoutineStatus.text = if (tomCount > 0) {
+            "🌙 Kal-er Routine Ready: $tomCount detailed tasks (Auto-loads at midnight)"
+        } else {
+            "🌙 11:00 PM Mandatory Night Check: Journey → Tomorrow's Routine"
+        }
         renderGymTab()
         TransformWidgetProvider.updateAll(this)
         notifyHudService()
@@ -1813,7 +1552,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val sh = store.getWaterStartHour()
         val eh = store.getWaterEndHour()
         val shLabel = if (sh < 12) "$sh:00 AM" else "${if (sh == 12) 12 else sh - 12}:00 PM"
-        val ehLabel = "${eh - 12}:00 PM"
+        val ehLabel = when (eh) { 24 -> "12:00 AM"; 12 -> "12:00 PM"; else -> "${eh - 12}:00 PM" }
         btnWaterStartHr.text = "Start: $shLabel"
         btnWaterEndHr.text = "Stop: $ehLabel (Quiet Night)"
         val intTag = if (store.getWaterCustomIntervalMin() == 0) "Auto (${store.getWaterIntervalMin()}m)" else "${store.getWaterCustomIntervalMin()}m"
@@ -1836,11 +1575,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         btnViewJournalHistory.text = "📅 View Saved Daily Journals ($jCount days)"
         renderIdeaVault() 
 
-        // Tab 5: Voice Vault
-        val secs = store.getVoiceSections()
-        val elStatus = if (store.getElevenLabsKey().isNotEmpty()) "ElevenLabs Ready ✓" else "Built-in TTS + Own Voice Mic (Add ElevenLabs Key in ⚙)"
-        tvVoiceVaultSub.text = "Sections: ${secs.size}  •  $elStatus"
-        voiceAdapter.update(secs)
+
     }
 
     private fun isAccessibilityOn(): Boolean {

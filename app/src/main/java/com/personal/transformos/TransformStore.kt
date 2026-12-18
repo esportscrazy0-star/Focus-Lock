@@ -16,7 +16,9 @@ data class RoutineTask(
     val id: String,
     val title: String,
     val pillar: String, // LOOK, BODY, MONEY, POWER, NAMAJ, BUSINESS
-    val done: Boolean
+    val done: Boolean,
+    val timeSlot: String = "",
+    val details: String = ""
 )
 
 data class MediaReminder(
@@ -104,6 +106,13 @@ class TransformStore(context: Context) {
         if (prefs.getString("challenge_start_date", "").isNullOrEmpty()) {
             prefs.edit().putString("challenge_start_date", today).apply()
         }
+        if (!prefs.getBoolean("water_hours_v521_migrated", false)) {
+            prefs.edit()
+                .putInt("water_start_hour", 9)
+                .putInt("water_end_hour", 24)
+                .putBoolean("water_hours_v521_migrated", true)
+                .apply()
+        }
         if (prefs.getString("routine_tasks_json", "").isNullOrEmpty()) {
             val arr = JSONArray()
             for ((title, pillar, done) in DEFAULT_ROUTINE) {
@@ -140,20 +149,25 @@ class TransformStore(context: Context) {
                 }
             }
 
-            // Reset daily task checkmarks (keep user's custom routine list!)
+            // Load Tomorrow's planned detailed routine if set last night; otherwise reset yesterday's checkmarks
+            val plannedTomorrow = getTomorrowRoutineTasksRaw()
+            val nextSource = if (plannedTomorrow.isNotEmpty()) plannedTomorrow else getRoutineTasksRaw()
             val resetArr = JSONArray()
-            for (t in getRoutineTasksRaw()) {
+            for (t in nextSource) {
                 resetArr.put(JSONObject().apply {
-                    put("id", t.id)
+                    put("id", UUID.randomUUID().toString())
                     put("title", t.title)
                     put("pillar", t.pillar)
                     put("done", false)
+                    put("timeSlot", t.timeSlot)
+                    put("details", t.details)
                 })
             }
 
             prefs.edit()
                 .putString("active_date", today)
                 .putString("routine_tasks_json", resetArr.toString())
+                .putString("tomorrow_routine_json", "[]")
                 .putInt("insta_used_sec", 0)
                 .putInt("water_glasses_today", 0)
                 .putInt("porn_blocks_today", 0)
@@ -180,9 +194,8 @@ class TransformStore(context: Context) {
     fun isChallengePopupEnabled(): Boolean = prefs.getBoolean("challenge_popup_enabled", true)
     fun setChallengePopupEnabled(v: Boolean) = prefs.edit().putBoolean("challenge_popup_enabled", v).apply()
 
-    // ── Dynamic Daily Routine (Add / Remove / Tick) ─────────────────────────
-    private fun getRoutineTasksRaw(): MutableList<RoutineTask> {
-        val raw = prefs.getString("routine_tasks_json", "[]") ?: "[]"
+    // ── Dynamic Daily Routine & Tomorrow's Planned Routine ──────────────────
+    private fun parseRoutineArray(raw: String): MutableList<RoutineTask> {
         val out = mutableListOf<RoutineTask>()
         try {
             val arr = JSONArray(raw)
@@ -193,7 +206,9 @@ class TransformStore(context: Context) {
                         id = o.optString("id", UUID.randomUUID().toString()),
                         title = o.optString("title", "Task"),
                         pillar = o.optString("pillar", "POWER"),
-                        done = o.optBoolean("done", false)
+                        done = o.optBoolean("done", false),
+                        timeSlot = o.optString("timeSlot", ""),
+                        details = o.optString("details", "")
                     )
                 )
             }
@@ -201,12 +216,7 @@ class TransformStore(context: Context) {
         return out
     }
 
-    fun getRoutineTasks(): MutableList<RoutineTask> {
-        ensureInitializedAndRollover()
-        return getRoutineTasksRaw()
-    }
-
-    private fun saveRoutineTasks(list: List<RoutineTask>) {
+    private fun serializeRoutineList(list: List<RoutineTask>): String {
         val arr = JSONArray()
         for (t in list) {
             arr.put(JSONObject().apply {
@@ -214,17 +224,65 @@ class TransformStore(context: Context) {
                 put("title", t.title)
                 put("pillar", t.pillar)
                 put("done", t.done)
+                put("timeSlot", t.timeSlot)
+                put("details", t.details)
             })
         }
-        prefs.edit().putString("routine_tasks_json", arr.toString()).apply()
+        return arr.toString()
+    }
+
+    private fun getRoutineTasksRaw(): MutableList<RoutineTask> =
+        parseRoutineArray(prefs.getString("routine_tasks_json", "[]") ?: "[]")
+
+    private fun getTomorrowRoutineTasksRaw(): MutableList<RoutineTask> =
+        parseRoutineArray(prefs.getString("tomorrow_routine_json", "[]") ?: "[]")
+
+    fun getRoutineTasks(): MutableList<RoutineTask> {
+        ensureInitializedAndRollover()
+        return getRoutineTasksRaw()
+    }
+
+    private fun saveRoutineTasks(list: List<RoutineTask>) {
+        prefs.edit().putString("routine_tasks_json", serializeRoutineList(list)).apply()
         val pct = if (list.isEmpty()) 0 else (list.count { it.done } * 100) / list.size
         saveDayScoreHistory(todayKey(), pct)
     }
 
-    fun addRoutineTask(title: String, pillar: String) {
+    fun addRoutineTask(title: String, pillar: String, timeSlot: String = "", details: String = "") {
         val list = getRoutineTasks()
-        list.add(RoutineTask(UUID.randomUUID().toString(), title.trim(), pillar.uppercase(Locale.US), false))
+        list.add(RoutineTask(UUID.randomUUID().toString(), title.trim(), pillar.uppercase(Locale.US), false, timeSlot.trim(), details.trim()))
         saveRoutineTasks(list)
+    }
+
+    fun getTomorrowRoutineTasks(): MutableList<RoutineTask> {
+        ensureInitializedAndRollover()
+        return getTomorrowRoutineTasksRaw()
+    }
+
+    fun saveTomorrowRoutineTasks(list: List<RoutineTask>) {
+        prefs.edit().putString("tomorrow_routine_json", serializeRoutineList(list)).apply()
+    }
+
+    fun addTomorrowRoutineTask(title: String, pillar: String, timeSlot: String = "", details: String = "") {
+        val list = getTomorrowRoutineTasks()
+        list.add(RoutineTask(UUID.randomUUID().toString(), title.trim(), pillar.uppercase(Locale.US), false, timeSlot.trim(), details.trim()))
+        saveTomorrowRoutineTasks(list)
+    }
+
+    fun deleteTomorrowRoutineTask(id: String) {
+        val list = getTomorrowRoutineTasks().filterNot { it.id == id }
+        saveTomorrowRoutineTasks(list)
+    }
+
+    // ── 11:00 PM Mandatory 2-Step Night Ritual (Journey + Tomorrow's Routine) ─
+    fun isNightJourneyDoneToday(): Boolean = prefs.getString("night_journey_done_date", "") == todayKey()
+    fun markNightJourneyDoneToday() = prefs.edit().putString("night_journey_done_date", todayKey()).apply()
+    fun isTomorrowRoutineFixedToday(): Boolean = prefs.getString("tomorrow_routine_fixed_date", "") == todayKey()
+    fun markTomorrowRoutineFixedToday() = prefs.edit().putString("tomorrow_routine_fixed_date", todayKey()).apply()
+    fun isNightRitualCompleteToday(): Boolean = isNightJourneyDoneToday() && isTomorrowRoutineFixedToday()
+    fun isNightRitualMandatoryWindow(): Boolean {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return h == 23 && !isNightRitualCompleteToday()
     }
 
     fun toggleRoutineTask(id: String, done: Boolean) {
@@ -342,11 +400,11 @@ class TransformStore(context: Context) {
     }
     fun isWaterAlertsEnabled(): Boolean = prefs.getBoolean("water_alerts_enabled", true)
     fun setWaterAlertsEnabled(v: Boolean) = prefs.edit().putBoolean("water_alerts_enabled", v).apply()
-    // Smart Water Active Hours (Default 7:00 AM to 9:00 PM — ZERO Night Disturbance!)
-    fun getWaterStartHour(): Int = prefs.getInt("water_start_hour", 7).coerceIn(5, 14)
+    // Smart Water Active Hours (Default 9:00 AM to 12:00 AM Midnight!)
+    fun getWaterStartHour(): Int = prefs.getInt("water_start_hour", 9).coerceIn(5, 14)
     fun setWaterStartHour(h: Int) = prefs.edit().putInt("water_start_hour", h.coerceIn(5, 14)).apply()
-    fun getWaterEndHour(): Int = prefs.getInt("water_end_hour", 21).coerceIn(16, 23)
-    fun setWaterEndHour(h: Int) = prefs.edit().putInt("water_end_hour", h.coerceIn(16, 23)).apply()
+    fun getWaterEndHour(): Int = prefs.getInt("water_end_hour", 24).coerceIn(16, 24)
+    fun setWaterEndHour(h: Int) = prefs.edit().putInt("water_end_hour", h.coerceIn(16, 24)).apply()
     fun isWithinWaterActiveHours(): Boolean {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return h in getWaterStartHour() until getWaterEndHour()
@@ -723,6 +781,13 @@ class TransformStore(context: Context) {
     fun addWeeklyShortDone(delta: Int) {
         val n = (getWeeklyShortDone() + delta).coerceAtLeast(0)
         prefs.edit().putInt("vid_short_done_${currentWeekKey()}", n).apply()
+    }
+    fun getWeeklyInstaShortTarget(): Int = prefs.getInt("vid_insta_short_target", 2).coerceIn(1, 30)
+    fun setWeeklyInstaShortTarget(v: Int) = prefs.edit().putInt("vid_insta_short_target", v.coerceIn(1, 30)).apply()
+    fun getWeeklyInstaShortDone(): Int = prefs.getInt("vid_insta_short_done_${currentWeekKey()}", 0)
+    fun addWeeklyInstaShortDone(delta: Int) {
+        val n = (getWeeklyInstaShortDone() + delta).coerceAtLeast(0)
+        prefs.edit().putInt("vid_insta_short_done_${currentWeekKey()}", n).apply()
     }
 
     // ── 6-TIME CUSTOM DREAM / MAA-ER KOSTO / VIDEO TARGET POP-UP ─────────────

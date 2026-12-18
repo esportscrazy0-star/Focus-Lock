@@ -193,6 +193,21 @@ class TransformForegroundService : Service() {
     private fun enforceViaUsageEngine(pkg: String) {
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
 
+        if (store.isNightRitualMandatoryWindow() && !NightRitualPopupActivity.isVisible && !pkg.lowercase().contains("settings")) {
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastUsageKickTs >= 5000L) {
+                lastUsageKickTs = nowMs
+                try {
+                    val ni = Intent(this, NightRitualPopupActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra("mandatory", true)
+                    }
+                    startActivity(ni)
+                } catch (_: Exception) {}
+            }
+            return
+        }
+
         val isInsta = store.isInstagramPkg(pkg)
         val isBlocked = store.getBlockedApps().contains(pkg)
 
@@ -569,19 +584,33 @@ class TransformForegroundService : Service() {
             }
         }
 
-        // 1C. SELF VIDEO RECORDING CHECK-IN (Default 6x/Day, Customizable!)
-        if (store.isSelfVideoEnabled()) {
-            val svTimes = store.getSelfVideoTimes()
-            svTimes.forEachIndexed { idx, tStr ->
-                val tag = "selfvid_slot_${idx}_$tStr"
-                if (isWithinWindow(tStr, 5) && !store.hasTriggerFired(tag)) {
-                    store.markTriggerFired(tag)
-                    VibrationHelper.strongAlert(this)
-                    val i = Intent(this, SelfVideoPopupActivity::class.java).putExtra("slot", "SELF VIDEO #${idx + 1} ($tStr)")
-                    fireReliablePopup(i, 9300 + idx, "🎥 Self Video Check-In #${idx + 1} ($tStr)", "Camera ON kore bolo ekhon porjonto sara din ki korle!")
-                    return
-                }
+        // 1C. 11:00 PM MANDATORY 2-STEP NIGHT RITUAL (Full-Day Journey -> Tomorrow's Detailed Routine)
+        if (store.isNightRitualMandatoryWindow() && !NightRitualPopupActivity.isVisible) {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm?.isInteractive != false) {
+                val i = Intent(this, NightRitualPopupActivity::class.java).putExtra("mandatory", true)
+                fireReliablePopup(
+                    i,
+                    9350,
+                    "🌙 11:00 PM Night Ritual (Mandatory)",
+                    "Age Full-Day Journey likho, tarpor Kal-er Routine fix koro!"
+                )
+                return
             }
+        }
+
+        // 1D. 1:00 AM DAILY BACKGROUND SLEEP ALERT + SUNNAH DUA (Automatic, Zero UI Clutter)
+        if (isWithinWindow("01:00", 5) && !store.hasTriggerFired("sleep_dua_0100")) {
+            store.markTriggerFired("sleep_dua_0100")
+            VibrationHelper.strongAlert(this)
+            val i = Intent(this, SleepDuaPopupActivity::class.java)
+            fireReliablePopup(
+                i,
+                9360,
+                "🌙 1:00 AM — Ghumanor Somoy & Dua",
+                "Allahumma bismika amootu wa ahya — Phone rekhe ghumiye poro!"
+            )
+            return
         }
 
         // 2. CUSTOM MEDIA REMINDER VAULT (Video / Photo / Text at Exact Scheduled Time!)

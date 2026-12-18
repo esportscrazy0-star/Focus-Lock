@@ -42,7 +42,15 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".SelfVideoPopupActivity"
+            android:name=".NightRitualPopupActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".SleepDuaPopupActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"

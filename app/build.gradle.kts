@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 43
-        versionName = "5.20-UnbreakableAntiUninstall"
+        versionCode = 44
+        versionName = "5.21-NightRitualSleepDuaClean"
     }
 
     signingConfigs {
