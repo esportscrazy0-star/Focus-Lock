@@ -220,7 +220,7 @@ class TransformForegroundService : Service() {
                 kickViaUsageEngine(pkg, null, "OVERLAY SHIELD OFF! Turn 'Display over other apps' back ON.")
                 return
             }
-            if (store.isDnsGuardLocked() && !isDeviceAdminRunning()) {
+            if ((store.isDnsGuardLocked() || store.wasDeviceAdminEverEnabled()) && !isDeviceAdminRunning()) {
                 kickViaUsageEngine(pkg, null, "DEVICE ADMIN OFF! Shield tab -> FIX BLOCKER -> Enable Device Admin.")
                 return
             }
@@ -296,6 +296,7 @@ class TransformForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         store = TransformStore(this)
+        TransformDeviceAdminReceiver.enforceDeviceOwnerLockIfAvailable(this)
         val mgr = getSystemService(NotificationManager::class.java)
         mgr.createNotificationChannel(NotificationChannel(CHANNEL_ID, "6-Month Transformation OS", NotificationManager.IMPORTANCE_LOW))
         val alertCh = NotificationChannel(ALERT_CHANNEL_ID, "Water, Challenge & Media Pop-Ups", NotificationManager.IMPORTANCE_HIGH).apply {

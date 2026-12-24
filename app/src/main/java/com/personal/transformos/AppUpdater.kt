@@ -140,6 +140,7 @@ object AppUpdater {
                     if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                     dlg.dismiss()
                     val apkUri = FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", outFile)
+                    TransformStore(activity).markOtaUpdateWindow(60_000L)
                     val installIntent = Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(apkUri, "application/vnd.android.package-archive")
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)

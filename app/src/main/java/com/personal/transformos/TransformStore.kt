@@ -1113,6 +1113,16 @@ class TransformStore(context: Context) {
         return mins in (9 * 60)..(22 * 60 + 30)
     }
 
+    // ── Safe 1-Click OTA Update Window & Anti-Uninstall State ───────────────
+    fun markOtaUpdateWindow(durationMs: Long = 60_000L) {
+        prefs.edit().putLong("ota_update_until", System.currentTimeMillis() + durationMs).apply()
+    }
+    fun isInOtaUpdateWindow(): Boolean = System.currentTimeMillis() < prefs.getLong("ota_update_until", 0L)
+    fun markDeviceAdminWasEverEnabled() {
+        prefs.edit().putBoolean("admin_ever_enabled", true).apply()
+    }
+    fun wasDeviceAdminEverEnabled(): Boolean = prefs.getBoolean("admin_ever_enabled", false)
+
     // ── Triggers & API Keys (Gemini + ElevenLabs) ───────────────────────────
     fun hasTriggerFired(tag: String): Boolean { ensureInitializedAndRollover(); return (prefs.getStringSet("fired_triggers", emptySet()) ?: emptySet()).contains(tag) }
     fun markTriggerFired(tag: String) {

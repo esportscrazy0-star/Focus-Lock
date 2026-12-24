@@ -32,7 +32,9 @@ class TransformAccessibilityService : AccessibilityService() {
     private var lastKickTs = 0L
     private var lastServiceReviveTs = 0L
     private var overlayView: View? = null
+    private var tamperOverlayView: View? = null
     @Volatile private var lastForegroundPkg: String = ""
+    @Volatile private var lastTouchedOurAppTs: Long = 0L
 
     private val browserPackages = setOf(
         "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary",
@@ -67,6 +69,9 @@ class TransformAccessibilityService : AccessibilityService() {
         "com.oplus.wirelesssettings", "com.oplus.appmanager",
         "com.coloros.appmanager", "com.oplus.appdetail", "com.coloros.appdetail",
         "com.oplus.installer", "com.coloros.installer",
+        "com.oplus.phonemanager", "com.coloros.phonemanager",
+        "com.oplus.athena", "com.oplus.appplatform",
+        "com.oplus.battery", "com.coloros.battery",
         "com.coloros.securitypermission", "com.oplus.securitypermission",
         "com.android.permissioncontroller", "com.google.android.permissioncontroller"
     )
@@ -78,6 +83,7 @@ class TransformAccessibilityService : AccessibilityService() {
             p.contains("packageinstaller") ||
             p.contains("appdetail") ||
             p.contains("installer") ||
+            p.contains("phonemanager") ||
             p.contains("securitycenter") ||
             p.contains("safecenter") ||
             p.contains("permissioncontroller") ||
@@ -175,7 +181,8 @@ class TransformAccessibilityService : AccessibilityService() {
                     }
                 }
             } catch (_: Exception) {}
-            handler.postDelayed(this, 700L)
+            val fast = isSettingsOrAdminPkg(lastForegroundPkg) || lastForegroundPkg.lowercase().contains("launcher")
+            handler.postDelayed(this, if (fast) 250L else 650L)
         }
     }
 
@@ -190,6 +197,7 @@ class TransformAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         handler.removeCallbacks(watchdog)
         removeOverlay()
+        removeTamperOverlay()
         super.onDestroy()
     }
 
@@ -207,14 +215,17 @@ class TransformAccessibilityService : AccessibilityService() {
             val srcDesc = try { event.source?.contentDescription?.toString() ?: "" } catch (_: Exception) { "" }
             val fastEv = ((event.text?.joinToString(" ") ?: "") + " " + (event.contentDescription ?: "") + " " + srcText + " " + srcDesc).lowercase()
             if (fastEv.isNotBlank()) {
+                if (fastEv.contains("transformation os") || fastEv.contains("com.personal.transformos")) {
+                    lastTouchedOurAppTs = System.currentTimeMillis()
+                }
                 if (evPkg.lowercase().contains("launcher")) {
                     if (isLauncherUninstallPrompt(fastEv, tokenCount = 5)) {
-                        kickTamperNow("🔒 Anti-Uninstall Guard Active! Transformation OS cannot be uninstalled.")
+                        kickTamperNow("🔒 FORTRESS ANTI-UNINSTALL ACTIVE! Cannot uninstall Transformation OS.")
                         return
                     }
                 } else if (isSettingsOrAdminPkg(evPkg)) {
                     if (isTamperingWithJoinedText(fastEv)) {
-                        kickTamperNow("🔒 Anti-Uninstall & Shield Lock Active! Cannot turn off or uninstall.")
+                        kickTamperNow("🔒 FORTRESS SHIELD LOCK ACTIVE! Cannot uninstall or disable.")
                         return
                     }
                 }
@@ -559,6 +570,10 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun isLauncherUninstallPrompt(joined: String, tokenCount: Int): Boolean {
         if (joined.isBlank()) return false
+        val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
+        if (mentionsApp) {
+            lastTouchedOurAppTs = System.currentTimeMillis()
+        }
         val exactPhrases = listOf(
             "uninstall transformation os",
             "uninstall \"transformation os\"",
@@ -568,33 +583,80 @@ class TransformAccessibilityService : AccessibilityService() {
             "transformation os will be uninstalled"
         )
         if (exactPhrases.any { joined.contains(it) }) return true
-        val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
-        if (!mentionsApp) return false
-        val hasUninstallWord = joined.contains("uninstall") || joined.contains("delete app") || joined.contains("remove app")
-        return hasUninstallWord && tokenCount <= 16
+
+        val recentlyTouched = (System.currentTimeMillis() - lastTouchedOurAppTs) <= 6_000L
+        val hasUninstallOrInfo = joined.contains("uninstall") || joined.contains("delete app") ||
+            joined.contains("remove app") || joined.contains("app info")
+        if (mentionsApp && hasUninstallOrInfo && tokenCount <= 22) return true
+        // Catch Realme bottom-sheet ("Uninstall this app?" / "App info" / "Uninstall") right after touching our icon
+        if (recentlyTouched && hasUninstallOrInfo && tokenCount <= 14) return true
+        return false
     }
 
     private fun isTamperingWithJoinedText(joined: String): Boolean {
         if (joined.isBlank()) return false
+
         // NEVER block 1-Click OTA Update install screen!
-        val isOtaUpdate = (joined.contains("update this app") || joined.contains("install an update") || joined.contains("do you want to update")) &&
-            !joined.contains("uninstall")
+        val isOtaUpdate = (
+            store.isInOtaUpdateWindow() ||
+            joined.contains("update this app") ||
+            joined.contains("install an update") ||
+            joined.contains("do you want to update")
+        ) && !joined.contains("uninstall") && !joined.contains("deactivate") && !joined.contains("force stop")
         if (isOtaUpdate) return false
 
-        if (joined.contains("use transformation os") || joined.contains("stop transformation os")) return true
+        val adminOn = isDeviceAdminActive()
+
+        // 1. GLOBAL DEVICE ADMIN LIST & DEACTIVATE DIALOG LOCKDOWN (even if app name is omitted by ColorOS!)
+        if (adminOn) {
+            val adminDeactPhrases = listOf(
+                "deactivate this device admin",
+                "deactivate and uninstall",
+                "deactivate & uninstall",
+                "device admin apps",
+                "device administrators",
+                "remove active administrator"
+            )
+            if (adminDeactPhrases.any { joined.contains(it) }) return true
+        }
+
+        // 2. DIRECT APP-NAME TAMPER PHRASES
+        if (joined.contains("use transformation os") ||
+            joined.contains("stop transformation os") ||
+            joined.contains("turn off transformation os") ||
+            joined.contains("disable transformation os") ||
+            joined.contains("uninstall transformation os")
+        ) return true
+
         val mentionsApp = joined.contains("transformation os") || joined.contains("com.personal.transformos")
-        if (!mentionsApp) return false
+        if (mentionsApp) {
+            lastTouchedOurAppTs = System.currentTimeMillis()
+        }
+        val recentlyTouched = (System.currentTimeMillis() - lastTouchedOurAppTs) <= 6_000L
 
         // Allow ACTIVATING Device Admin if it is currently OFF; block DEACTIVATING once ON!
-        val adminOn = isDeviceAdminActive()
-        if (!adminOn && joined.contains("activate") && !joined.contains("deactivate") && !joined.contains("uninstall")) {
+        if (!adminOn && (joined.contains("activate") || joined.contains("allow")) &&
+            !joined.contains("deactivate") && !joined.contains("uninstall") && !joined.contains("force stop")
+        ) {
             return false
+        }
+
+        // 3. REALME COLOROS DIALOG FIX: Popup dialogs ("Uninstall this app?", "Force stop?", "Stop?") often omit app name!
+        if (!mentionsApp) {
+            if (!recentlyTouched) return false
+            val dialogDanger = listOf(
+                "uninstall this app", "do you want to uninstall", "uninstall",
+                "force stop", "deactivate", "clear data", "clear storage",
+                "stop service", "turn off", "disable"
+            )
+            return dialogDanger.any { joined.contains(it) }
         }
 
         val alwaysDanger = mutableListOf(
             "uninstall", "force stop", "deactivate", "turn off", "disable",
             "clear storage", "clear data", "remove active", "accessibility",
-            "delete app", "uninstall this app", "app info"
+            "delete app", "uninstall this app", "app info", "storage usage",
+            "manage space", "uninstall updates"
         )
         if (adminOn) {
             alwaysDanger.add("device admin")
@@ -648,14 +710,75 @@ class TransformAccessibilityService : AccessibilityService() {
 
     private fun kickTamperNow(msg: String) {
         val now = System.currentTimeMillis()
-        if (now - lastKickTs > 220L) {
+        if (now - lastKickTs > 180L) {
             lastKickTs = now
             VibrationHelper.strongAlert(this)
+            if (Settings.canDrawOverlays(this)) {
+                handler.post { showTamperSlamOverlay(msg) }
+            }
             performGlobalAction(GLOBAL_ACTION_BACK)
             performGlobalAction(GLOBAL_ACTION_HOME)
-            handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 90L)
+            handler.postDelayed({
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                performGlobalAction(GLOBAL_ACTION_HOME)
+            }, 110L)
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun showTamperSlamOverlay(msg: String) {
+        removeTamperOverlay()
+        try {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            val root = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setBackgroundColor(Color.parseColor("#FA08020A"))
+                setPadding(64, 64, 64, 64)
+                isClickable = true
+                isFocusable = true
+            }
+            val tvBadge = TextView(this).apply {
+                text = "🛡️ FORTRESS ANTI-UNINSTALL LOCK"
+                setTextColor(Color.parseColor("#F59E0B"))
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 16)
+            }
+            val tvMain = TextView(this).apply {
+                text = "UNINSTALL / DISABLE BLOCKED!"
+                setTextColor(Color.parseColor("#FB7185"))
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 16)
+            }
+            val tvBody = TextView(this).apply {
+                text = "$msg\n\nUrge 10 minute thake — 6-Month Transformation ar Maa-er sopno bhangbe na. Phone side-e rekhe jol khao!"
+                setTextColor(Color.parseColor("#E2E8F0"))
+                textSize = 14f
+                gravity = Gravity.CENTER
+            }
+            root.addView(tvBadge)
+            root.addView(tvMain)
+            root.addView(tvBody)
+
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            )
+            wm.addView(root, params)
+            tamperOverlayView = root
+            handler.postDelayed({ removeTamperOverlay() }, 2200L)
+        } catch (_: Exception) {}
+    }
+
+    private fun removeTamperOverlay() {
+        val v = tamperOverlayView ?: return
+        tamperOverlayView = null
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
     }
 
     private fun kickHome(msg: String) {

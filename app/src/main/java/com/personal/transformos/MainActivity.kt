@@ -216,6 +216,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (dpm.isAdminActive(adminComponent)) store.markDeviceAdminWasEverEnabled()
+        TransformDeviceAdminReceiver.enforceDeviceOwnerLockIfAvailable(this)
         refreshUI()
     }
 
@@ -1394,6 +1396,11 @@ class MainActivity : AppCompatActivity() {
             setPadding(8, 12, 8, 12)
             textSize = 12f
         }
+        val btnNuclear = Button(this).apply {
+            val isOwner = dpm.isDeviceOwnerApp(packageName)
+            text = if (isOwner) "☢️ Nuclear OS Uninstall Lock: ACTIVE (100% Unbreakable ✓)" else "☢️ Nuclear OS Uninstall Lock (Optional 1-Line Laptop ADB)"
+        }
+        btnNuclear.setOnClickListener { showNuclearLockGuideDialog() }
         val btnTestNight = Button(this).apply { text = "🌙 Test 11:00 PM Night Ritual (Journey → Routine)" }
         btnTestNight.setOnClickListener {
             startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
@@ -1401,7 +1408,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra("start_step", 1)
             })
         }
-        lay.addView(btnOtaUpdate); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(btnTestNight); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(btnPerm)
+        lay.addView(btnOtaUpdate); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(btnNuclear); lay.addView(btnTestNight); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(btnPerm)
 
         val scrollWrap = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
@@ -1421,6 +1428,26 @@ class MainActivity : AppCompatActivity() {
             val mode = appOps.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName)
             mode == android.app.AppOpsManager.MODE_ALLOWED
         } catch (_: Exception) { false }
+    }
+
+    private fun showNuclearLockGuideDialog() {
+        val isOwner = dpm.isDeviceOwnerApp(packageName)
+        val cmd = "adb shell dpm set-device-owner com.personal.transformos/.TransformDeviceAdminReceiver"
+        val msg = if (isOwner) {
+            "☢️ NUCLEAR OS UNINSTALL LOCK IS ACTIVE!\n\nAndroid OS-er PackageManager level-e Transformation OS-er Uninstall permanently BLOCKED kora ache. Safe Mode ba Settings thekeo uninstall hobe na."
+        } else {
+            "Fortress Lock (Accessibility + Device Admin Screen-Lock) already ON ache.\n\nTobe 100% OS Kernel-level lock chaile (jekhane Safe Mode-eo uninstall hobe na):\n\n1. Phone-er Settings -> Users & Accounts theke sob Google/WhatsApp account temporarily remove koro (backup niye).\n2. Laptop-e USB connect kore USB Debugging ON koro.\n3. Laptop terminal-e ei 1 line run koro:\n\n$cmd\n\n4. Tarpor Google account abar login kore nao — Android OS nijei uninstall button permanently disable kore debe!"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("☢️ Nuclear OS Uninstall Lock")
+            .setMessage(msg)
+            .setPositiveButton("📋 Copy ADB Command") { _, _ ->
+                val cb = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cb.setPrimaryClip(android.content.ClipData.newPlainText("ADB Device Owner Command", cmd))
+                Toast.makeText(this, "📋 ADB command copied!", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showPermissionsWizard() {
@@ -1533,7 +1560,9 @@ class MainActivity : AppCompatActivity() {
         val acc = isAccessibilityOn(); val ov = Settings.canDrawOverlays(this)
         val bat = isBatteryUnrestricted(); val adm = dpm.isAdminActive(adminComponent)
         val okCnt = listOf(acc, ov, bat, adm).count { it }
-        tvShieldHealth.text = "Shield Power: $okCnt/4  •  Acc:${if (acc) "✓" else "✗"}  Overlay:${if (ov) "✓" else "✗"}  Bat:${if (bat) "✓" else "✗"}  Admin:${if (adm) "✓" else "✗"}"
+        val isOwner = dpm.isDeviceOwnerApp(packageName)
+        val adminLabel = when { isOwner -> "OS-OWNER✓"; adm -> "LOCKED✓"; else -> "✗" }
+        tvShieldHealth.text = "Shield: $okCnt/4 • Acc:${if (acc) "✓" else "✗"} • Ov:${if (ov) "✓" else "✗"} • Bat:${if (bat) "✓" else "✗"} • Admin:$adminLabel"
         btnFixBlocker.text = if (okCnt == 4) "All 4 Shields Active ✓" else "FIX BLOCKER ($okCnt/4) →"
         btnToggleDnsLock.text = if (store.isDnsGuardLocked()) "🔒 Private DNS Lock: ACTIVE (Zero Bypass ✓)" else "🔓 Lock Private DNS Settings (Set Cloudflare First)"
 
