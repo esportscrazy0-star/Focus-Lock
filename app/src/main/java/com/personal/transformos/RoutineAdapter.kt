@@ -5,20 +5,24 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class RoutineAdapter(
     private var items: List<RoutineTask>,
     private val onToggle: (RoutineTask, Boolean) -> Unit,
+    private val onEdit: (RoutineTask) -> Unit,
     private val onDelete: (RoutineTask) -> Unit
 ) : RecyclerView.Adapter<RoutineAdapter.VH>() {
 
     class VH(v: View) : RecyclerView.ViewHolder(v) {
         val cb: CheckBox = v.findViewById(R.id.cbRoutineDone)
+        val boxText: LinearLayout = v.findViewById(R.id.boxRoutineText)
         val title: TextView = v.findViewById(R.id.tvRoutineTitle)
         val pillar: TextView = v.findViewById(R.id.tvRoutinePillar)
         val details: TextView = v.findViewById(R.id.tvRoutineDetails)
+        val btnEdit: TextView = v.findViewById(R.id.btnRoutineEdit)
         val btnDel: TextView = v.findViewById(R.id.btnRoutineDel)
     }
 
@@ -43,6 +47,8 @@ class RoutineAdapter(
         h.cb.setOnCheckedChangeListener(null)
         h.cb.isChecked = item.done
         h.cb.setOnCheckedChangeListener { _, checked -> onToggle(item, checked) }
+        h.boxText.setOnClickListener { onEdit(item) }
+        h.btnEdit.setOnClickListener { onEdit(item) }
         h.btnDel.setOnClickListener { onDelete(item) }
     }
 }

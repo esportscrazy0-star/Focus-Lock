@@ -53,7 +53,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabGym: ScrollView
     private lateinit var tvAstagCount: TextView
     private lateinit var pbAstag: ProgressBar
-    private lateinit var tvVideoTargetSummary: TextView
+    private lateinit var btnOpenMorningDua: Button
+    private lateinit var btnOpenSleepDua: Button
+    private lateinit var tvContentWeekScore: TextView
+    private lateinit var contentCalStrip: LinearLayout
+    private lateinit var tvContentDayMeta: TextView
+    private lateinit var tvContentDayTitle: TextView
+    private lateinit var tvContentDayPlatform: TextView
+    private lateinit var tvContentDayRules: TextView
+    private lateinit var btnContentToggleDone: Button
+    private var selectedContentDayKey: String = ""
     private lateinit var tvDreamTimesSummary: TextView
     private lateinit var tvTomorrowRoutineStatus: TextView
     private lateinit var tvMoneyMain: TextView
@@ -122,17 +131,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var swWaterAlerts: SwitchCompat
     private lateinit var tvWaterSchedInfo: TextView
     private lateinit var tvTargetGlassCount: TextView
-    private lateinit var tvMindAiFeedback: TextView
-    private lateinit var btnViewJournalHistory: Button
+
     private lateinit var tvMediaCount: TextView
     private lateinit var rvReminders: RecyclerView
     private lateinit var reminderAdapter: MediaReminderAdapter
 
-    // TAB 4: MIND (Yesterday Mistakes + Today Log + Durbolota Eliminator)
-    private lateinit var boxYesterdayMistakes: LinearLayout
-    private lateinit var tvYesterdayMistakes: TextView
-    private lateinit var etWorkLog: EditText
-    private lateinit var tvTodayMistakes: TextView
+    // 🔥 30-DAY CLEAN CHALLENGE VIEWS (Home + Mind)
+    private lateinit var tvNoFapMain: TextView
+    private lateinit var pbNoFap30: ProgressBar
+    private lateinit var tvNoFapMeta: TextView
+    private lateinit var noFapGridContainer: LinearLayout
+    private lateinit var btnNoFapMarkClean: Button
+    private lateinit var tvMindNoFapPledge: TextView
+    private lateinit var tvMindNoFapLastTrap: TextView
+    private lateinit var btnViewNoFapTriggers: Button
     private lateinit var tvIdeaVaultSub: TextView
     private lateinit var etQuickIdea: EditText
     private lateinit var ideaListContainer: LinearLayout
@@ -184,7 +196,6 @@ class MainActivity : AppCompatActivity() {
                 val (ok, msg) = BackupManager.importBackupJson(this, json)
                 if (ok) {
                     VibrationHelper.success(this)
-                    etWorkLog.setText(store.getTodayWorkLog())
                     loadApps()
                     refreshUI()
         Thread { BackupManager.runDailyAutoBackupIfNeeded(this) }.start()
@@ -242,7 +253,16 @@ class MainActivity : AppCompatActivity() {
         tabGym = findViewById(R.id.tabGym)
         tvAstagCount = findViewById(R.id.tvAstagCount)
         pbAstag = findViewById(R.id.pbAstag)
-        tvVideoTargetSummary = findViewById(R.id.tvVideoTargetSummary)
+        btnOpenMorningDua = findViewById(R.id.btnOpenMorningDua)
+        btnOpenSleepDua = findViewById(R.id.btnOpenSleepDua)
+        tvContentWeekScore = findViewById(R.id.tvContentWeekScore)
+        contentCalStrip = findViewById(R.id.contentCalStrip)
+        tvContentDayMeta = findViewById(R.id.tvContentDayMeta)
+        tvContentDayTitle = findViewById(R.id.tvContentDayTitle)
+        tvContentDayPlatform = findViewById(R.id.tvContentDayPlatform)
+        tvContentDayRules = findViewById(R.id.tvContentDayRules)
+        btnContentToggleDone = findViewById(R.id.btnContentToggleDone)
+        selectedContentDayKey = store.getTodayContentDayKey()
         tvDreamTimesSummary = findViewById(R.id.tvDreamTimesSummary)
         tvTomorrowRoutineStatus = findViewById(R.id.tvTomorrowRoutineStatus)
         tvMoneyMain = findViewById(R.id.tvMoneyMain)
@@ -307,15 +327,18 @@ class MainActivity : AppCompatActivity() {
         swWaterAlerts = findViewById(R.id.swWaterAlerts)
         tvWaterSchedInfo = findViewById(R.id.tvWaterSchedInfo)
         tvTargetGlassCount = findViewById(R.id.tvTargetGlassCount)
-        tvMindAiFeedback = findViewById(R.id.tvMindAiFeedback)
-        btnViewJournalHistory = findViewById(R.id.btnViewJournalHistory)
+
         tvMediaCount = findViewById(R.id.tvMediaCount)
         rvReminders = findViewById(R.id.rvReminders)
 
-        boxYesterdayMistakes = findViewById(R.id.boxYesterdayMistakes)
-        tvYesterdayMistakes = findViewById(R.id.tvYesterdayMistakes)
-        etWorkLog = findViewById(R.id.etWorkLog)
-        tvTodayMistakes = findViewById(R.id.tvTodayMistakes)
+        tvNoFapMain = findViewById(R.id.tvNoFapMain)
+        pbNoFap30 = findViewById(R.id.pbNoFap30)
+        tvNoFapMeta = findViewById(R.id.tvNoFapMeta)
+        noFapGridContainer = findViewById(R.id.noFapGridContainer)
+        btnNoFapMarkClean = findViewById(R.id.btnNoFapMarkClean)
+        tvMindNoFapPledge = findViewById(R.id.tvMindNoFapPledge)
+        tvMindNoFapLastTrap = findViewById(R.id.tvMindNoFapLastTrap)
+        btnViewNoFapTriggers = findViewById(R.id.btnViewNoFapTriggers)
         tvIdeaVaultSub = findViewById(R.id.tvIdeaVaultSub)
         etQuickIdea = findViewById(R.id.etQuickIdea)
         ideaListContainer = findViewById(R.id.ideaListContainer)
@@ -324,7 +347,6 @@ class MainActivity : AppCompatActivity() {
         btnIdeaFilterDone = findViewById(R.id.btnIdeaFilterDone)
 
 
-        etWorkLog.setText(store.getTodayWorkLog())
     }
 
     private fun setupListeners() {
@@ -363,6 +385,7 @@ class MainActivity : AppCompatActivity() {
                 if (done) VibrationHelper.tap(this)
                 refreshUI()
             },
+            onEdit = { task -> showEditRoutineDialog(task) },
             onDelete = { task ->
                 AlertDialog.Builder(this)
                     .setTitle("Remove Routine Task?")
@@ -508,37 +531,23 @@ class MainActivity : AppCompatActivity() {
         )
         rvReminders.adapter = reminderAdapter
 
-        // ── TAB 4: MIND (Work Log, Zero-Repeat Mistakes, Durbolota) ──────────
-        findViewById<Button>(R.id.btnAvoidedMistakes).setOnClickListener {
-            store.clearYesterdayMistakesAsAvoided(); VibrationHelper.success(this); refreshUI()
+        // ── 🔥 30-DAY NO-MASTURBATION CHALLENGE LISTENERS (Home + Mind) ──────
+        findViewById<Button>(R.id.btnUrgePanicHome).setOnClickListener { openUrgePanic() }
+        findViewById<Button>(R.id.btnPanicFromMind).setOnClickListener { openUrgePanic() }
+        findViewById<Button>(R.id.btnNoFapGuardSettings).setOnClickListener { showNoFapGuardDialog() }
+        btnNoFapMarkClean.setOnClickListener {
+            if (store.isNoFapCheckedInToday()) {
+                Toast.makeText(this, "✅ Aaj already Clean marked (Day ${store.getNoFapStreakDays()}/30)!", Toast.LENGTH_SHORT).show()
+            } else {
+                val d = store.markNoFapCleanToday()
+                VibrationHelper.success(this)
+                Toast.makeText(this, "🔥 LEGEND! Day $d / 30 Clean Locked In!", Toast.LENGTH_LONG).show()
+                refreshUI()
+            }
         }
-        findViewById<Button>(R.id.btnSaveWorkLog).setOnClickListener {
-            store.setTodayWorkLog(etWorkLog.text.toString().trim())
-            VibrationHelper.success(this)
-            Toast.makeText(this, "Today's Work Log Saved!", Toast.LENGTH_SHORT).show()
-        }
-        findViewById<Button>(R.id.btnAddMistake).setOnClickListener { showAddMistakeDialog() }
-        findViewById<Button>(R.id.btnAiAnalyzeMind).setOnClickListener {
-            val rawText = etWorkLog.text.toString().trim()
-            store.setTodayWorkLog(rawText)
-            tvMindAiFeedback.visibility = View.VISIBLE
-            tvMindAiFeedback.text = "✨ Gemini summarizing & saving today's journal..."
-            Thread {
-                val (ok, summary) = AiGatekeeperEngine.summarizeFullDayJournal(rawText, store.formatTodayMistakes(), store)
-                if (ok) {
-                    store.saveDailyJournalEntry(store.todayKey(), rawText, summary)
-                }
-                runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread;
-                    tvMindAiFeedback.text = if (ok) "✨ TODAY'S SUMMARY (SAVED):\n$summary" else "❌ $summary"
-                    if (ok) {
-                        VibrationHelper.success(this)
-                        Toast.makeText(this, "✅ Summary saved for ${store.todayKey()}!", Toast.LENGTH_SHORT).show()
-                        refreshUI()
-                    }
-                }
-            }.start()
-        }
-        btnViewJournalHistory.setOnClickListener { showJournalHistoryDialog() }
+        findViewById<Button>(R.id.btnNoFapRelapseHome).setOnClickListener { showNoFapRelapseDialog() }
+        findViewById<Button>(R.id.btnEditNoFapPledge).setOnClickListener { showEditNoFapPledgeDialog() }
+        btnViewNoFapTriggers.setOnClickListener { showNoFapTriggersDialog() }
 
         // 💡 Idea Vault & Smart Sparks Listeners
         findViewById<Button>(R.id.btnQuickSaveIdea).setOnClickListener {
@@ -588,11 +597,29 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnAstag33).setOnClickListener { store.addAstag(33); VibrationHelper.tap(this); refreshUI() }
         findViewById<Button>(R.id.btnAstag100).setOnClickListener { store.addAstag(100); VibrationHelper.success(this); refreshUI() }
         findViewById<Button>(R.id.btnAstagReset).setOnClickListener { store.resetAstagToday(); refreshUI() }
+        btnOpenMorningDua.setOnClickListener {
+            startActivity(Intent(this, MorningDuaPopupActivity::class.java).putExtra("mandatory", false))
+        }
+        btnOpenSleepDua.setOnClickListener {
+            startActivity(Intent(this, SleepDuaPopupActivity::class.java).putExtra("mandatory", false))
+        }
 
-        // Weekly Content Target (2 YT Long + 2 YT Short + 2 Insta Short) & Maa-er Kosto 6x Pop-up
-        findViewById<Button>(R.id.btnAddLongVid).setOnClickListener { store.addWeeklyLongDone(1); VibrationHelper.success(this); refreshUI() }
-        findViewById<Button>(R.id.btnAddShortVid).setOnClickListener { store.addWeeklyShortDone(1); VibrationHelper.success(this); refreshUI() }
-        findViewById<Button>(R.id.btnAddInstaShortVid).setOnClickListener { store.addWeeklyInstaShortDone(1); VibrationHelper.success(this); refreshUI() }
+        // 🎬 Full-Time Content Creation Manager Calendar Listeners
+        btnContentToggleDone.setOnClickListener {
+            val dayK = selectedContentDayKey.ifBlank { store.getTodayContentDayKey() }
+            val plan = store.getContentPlanForDay(dayK)
+            val cur = store.getContentDayStatus(dayK)
+            if (cur == "DONE") {
+                store.setContentDayStatus(dayK, "")
+                Toast.makeText(this, "↺ ${plan.dayName} set back to Pending.", Toast.LENGTH_SHORT).show()
+            } else {
+                store.setContentDayStatus(dayK, "DONE")
+                VibrationHelper.success(this)
+                Toast.makeText(this, "✅ ${plan.dayName} Content Complete! (${store.getWeeklyContentDoneCount()}/7)", Toast.LENGTH_LONG).show()
+            }
+            refreshUI()
+        }
+        findViewById<Button>(R.id.btnContentFullWeek).setOnClickListener { showFullContentScheduleDialog() }
         findViewById<Button>(R.id.btnEditDreamPopups).setOnClickListener { showDreamPopupCustomizerDialog() }
         findViewById<Button>(R.id.btnTestDreamPopup).setOnClickListener {
             startActivity(Intent(this, DreamPopupActivity::class.java).putExtra("slot", "TEST DREAM CHECK"))
@@ -603,11 +630,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnAddMoneyToday).setOnClickListener { showAddMoneyDialog() }
         btnMoneyHistory.setOnClickListener { showMoneyHistoryDialog() }
 
-        // Plan Tomorrow's Routine / Preview 11 PM Night Ritual (Step 3)
+        // Plan Tomorrow's Routine / Preview 11 PM Night Ritual (Step 4)
         findViewById<Button>(R.id.btnPlanTomorrowRoutine).setOnClickListener {
             startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
                 putExtra("mandatory", false)
-                putExtra("start_step", 3)
+                putExtra("start_step", 4)
             })
         }
 
@@ -703,6 +730,44 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun showEditRoutineDialog(task: RoutineTask) {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 12) }
+        var pickedTimeSlot = task.timeSlot
+        val btnTime = Button(this).apply {
+            text = if (pickedTimeSlot.isNotBlank()) "⏰ $pickedTimeSlot (Tap to change)" else "⏰ Pick Time (Optional)"
+        }
+        btnTime.setOnClickListener {
+            TimePickerDialog(this, { _, hr, min ->
+                pickedTimeSlot = format12HourAmPm(hr, min)
+                btnTime.text = "⏰ $pickedTimeSlot"
+            }, 9, 0, false).show()
+        }
+        val etTask = EditText(this).apply { hint = "Task Title"; setText(task.title) }
+        val etDetails = EditText(this).apply { hint = "Details / Notes (optional)"; setText(task.details) }
+        val pillars = arrayOf("CONTENT", "BUSINESS", "BODY", "STUDY", "DEEN", "MONEY", "LOOK", "SKILL", "MIND", "DISCIPLINE")
+        var pIdx = pillars.indexOf(task.pillar).coerceAtLeast(0)
+        val btnPillar = Button(this).apply { text = "Preset Pillar: ${pillars[pIdx]} (Tap to change)" }
+        btnPillar.setOnClickListener { pIdx = (pIdx + 1) % pillars.size; btnPillar.text = "Preset Pillar: ${pillars[pIdx]}" }
+        val etCustomPillar = EditText(this).apply { hint = "Or type ANY custom pillar" }
+        lay.addView(btnTime); lay.addView(etTask); lay.addView(etDetails); lay.addView(btnPillar); lay.addView(etCustomPillar)
+
+        AlertDialog.Builder(this)
+            .setTitle("✏ Customize Routine Task")
+            .setView(ScrollView(this).apply { addView(lay) })
+            .setPositiveButton("SAVE") { _, _ ->
+                val t = etTask.text.toString().trim()
+                val det = etDetails.text.toString().trim()
+                val customP = etCustomPillar.text.toString().trim().uppercase(Locale.US)
+                val finalPillar = if (customP.isNotEmpty()) customP else pillars[pIdx]
+                if (t.isNotEmpty()) {
+                    store.updateRoutineTask(task.id, t, finalPillar, pickedTimeSlot, det)
+                    VibrationHelper.success(this)
+                    refreshUI()
+                }
+            }
+            .setNegativeButton("Cancel", null).show()
     }
 
     private fun showAddRoutineDialog() {
@@ -817,46 +882,6 @@ class MainActivity : AppCompatActivity() {
                 refreshUI()
             }
             .setNegativeButton("Cancel", null).show()
-    }
-
-    private fun showAddMistakeDialog() {
-        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12) }
-        val etM = EditText(this).apply { hint = "Aaj ki bhul hoyeche?" }
-        val etR = EditText(this).apply { hint = "Kaal jate repeat na hoy, ki rule follow korbe?" }
-        lay.addView(etM); lay.addView(etR)
-        AlertDialog.Builder(this).setTitle("Log Today's Mistake (Zero-Repeat)").setView(lay)
-            .setPositiveButton("LOCK FOR TOMORROW") { _, _ ->
-                if (etM.text.isNotBlank()) { store.addTodayMistake(etM.text.toString(), etR.text.toString()); refreshUI() }
-            }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun showAddWeaknessDialog() {
-        val etW = EditText(this).apply { hint = "Tomar kon durbolota accept kore shesh korte chao?" }
-        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 20, 48, 12); addView(etW) }
-        AlertDialog.Builder(this).setTitle("Accept & Destroy Durbolota").setView(lay)
-            .setPositiveButton("ACCEPT & GET FIX") { _, _ ->
-                val w = etW.text.toString().trim()
-                if (w.isNotEmpty()) {
-                    Toast.makeText(this, "Generating 7-day elimination rule...", Toast.LENGTH_SHORT).show()
-                    Thread {
-                        val fix = AiGatekeeperEngine.generateWeaknessFix(w, store)
-                        store.addWeakness(w, fix)
-                        runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread; refreshUI() }
-                    }.start()
-                }
-            }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun showUpdateWeaknessDialog() {
-        val arr = store.getWeaknesses()
-        if (arr.length() == 0) { Toast.makeText(this, "Age ekta durbolota add koro!", Toast.LENGTH_SHORT).show(); return }
-        val labels = Array(arr.length()) { i -> val o = arr.getJSONObject(i); "${o.optString("title")} (${o.optInt("clean_days")}/7d)" }
-        AlertDialog.Builder(this).setTitle("Update Durbolota Streak").setItems(labels) { _, which ->
-            AlertDialog.Builder(this).setTitle(labels[which]).setMessage("Aaj ei durbolota control korte perecho?")
-                .setPositiveButton("+1 CLEAN DAY ✓") { _, _ -> store.updateWeaknessDay(which, true); VibrationHelper.success(this); refreshUI() }
-                .setNegativeButton("SLIPPED (0/7) ✗") { _, _ -> store.updateWeaknessDay(which, false); refreshUI() }
-                .show()
-        }.show()
     }
 
     private fun renderMoneyCard() {
@@ -999,11 +1024,151 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun renderContentCalendar() {
+        val schedule = store.getContentWeekSchedule()
+        val todayIdx = store.getTodayContentDayIndex()
+        val todayKey = schedule[todayIdx].dayKey
+        if (selectedContentDayKey.isBlank()) selectedContentDayKey = todayKey
+        val dayNums = store.getCurrentWeekDayNumbers()
+        val doneCount = store.getWeeklyContentDoneCount()
+        tvContentWeekScore.text = "Week: $doneCount/7 ✓"
+
+        contentCalStrip.removeAllViews()
+        schedule.forEachIndexed { idx, plan ->
+            val st = store.getContentDayStatus(plan.dayKey)
+            val isToday = idx == todayIdx
+            val isSelected = plan.dayKey == selectedContentDayKey
+            val isPast = idx < todayIdx
+
+            val statusIcon = when {
+                st == "DONE" -> "✓"
+                st == "MISSED" -> "✕"
+                isPast -> "!"
+                isToday -> "●"
+                else -> "·"
+            }
+
+            val bgHex = when {
+                isSelected -> "#F59E0B"
+                st == "DONE" -> "#064E3B"
+                st == "MISSED" || (isPast && st.isEmpty()) -> "#4C0519"
+                isToday -> "#1E3A8A"
+                else -> "#0F172A"
+            }
+            val textHex = when {
+                isSelected -> "#05070E"
+                st == "DONE" -> "#34D399"
+                st == "MISSED" || (isPast && st.isEmpty()) -> "#FDA4AF"
+                isToday -> "#93C5FD"
+                else -> "#94A3B8"
+            }
+
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(4, 12, 4, 12)
+                val bg = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(android.graphics.Color.parseColor(bgHex))
+                    cornerRadius = 18f
+                    if (isToday && !isSelected) setStroke(3, android.graphics.Color.parseColor("#FBBF24"))
+                }
+                background = bg
+                val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                if (idx < 6) lp.marginEnd = 5
+                layoutParams = lp
+                setOnClickListener {
+                    selectedContentDayKey = plan.dayKey
+                    VibrationHelper.tap(this@MainActivity)
+                    renderContentCalendar()
+                }
+            }
+
+            val tvDow = TextView(this).apply {
+                text = plan.dayKey
+                gravity = android.view.Gravity.CENTER
+                textSize = 9f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(android.graphics.Color.parseColor(textHex))
+            }
+            val tvDateNum = TextView(this).apply {
+                text = dayNums.getOrElse(idx) { idx + 1 }.toString()
+                gravity = android.view.Gravity.CENTER
+                textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(android.graphics.Color.parseColor(if (isSelected) "#05070E" else "#FFFFFF"))
+            }
+            val tvMark = TextView(this).apply {
+                text = statusIcon
+                gravity = android.view.Gravity.CENTER
+                textSize = 10f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(android.graphics.Color.parseColor(textHex))
+            }
+            tile.addView(tvDow)
+            tile.addView(tvDateNum)
+            tile.addView(tvMark)
+            contentCalStrip.addView(tile)
+        }
+
+        val selPlan = store.getContentPlanForDay(selectedContentDayKey)
+        val selStatus = store.getContentDayStatus(selPlan.dayKey)
+        val todayTag = if (selPlan.dayKey == todayKey) " (TODAY)" else ""
+        val statusTag = when (selStatus) {
+            "DONE" -> "  •  ✅ DONE"
+            "MISSED" -> "  •  ❌ MISSED"
+            else -> "  •  ⏳ PENDING"
+        }
+        tvContentDayMeta.text = "📅 ${selPlan.dayName.uppercase(Locale.US)}$todayTag  •  ⏰ ${selPlan.uploadTimeIst}$statusTag"
+        tvContentDayTitle.text = "🎬 ${selPlan.title}"
+        tvContentDayPlatform.text = "📺 ${selPlan.platforms}"
+
+        val missNote = store.getContentDayMissReason(selPlan.dayKey)
+        val rulesText = store.getStrictRulesForPlan(selPlan).joinToString("\n")
+        tvContentDayRules.text = if (selStatus == "MISSED" && missNote.isNotBlank()) {
+            "$rulesText\n⚠️ Missed Reason: $missNote"
+        } else {
+            rulesText
+        }
+
+        if (selStatus == "DONE") {
+            btnContentToggleDone.setBackgroundResource(R.drawable.bg_btn_surface)
+            btnContentToggleDone.setTextColor(android.graphics.Color.parseColor("#34D399"))
+            btnContentToggleDone.text = "✅ ${selPlan.dayName} Complete ✓ (Tap to Undo)"
+        } else {
+            btnContentToggleDone.setBackgroundResource(R.drawable.bg_btn_emerald)
+            btnContentToggleDone.setTextColor(android.graphics.Color.parseColor("#04101B"))
+            btnContentToggleDone.text = if (selPlan.isUploadDay) "✅ Mark ${selPlan.dayName} Upload Complete" else "✅ Mark Sunday Research Complete"
+        }
+    }
+
+    private fun showFullContentScheduleDialog() {
+        val sb = StringBuilder()
+        sb.append("FIXED WEEKLY UPLOAD ROUTINE (IST)\n")
+        sb.append("──────────────────────────\n")
+        store.getContentWeekSchedule().forEach { p ->
+            val st = when (store.getContentDayStatus(p.dayKey)) {
+                "DONE" -> "✅"
+                "MISSED" -> "❌"
+                else -> "⏳"
+            }
+            sb.append("$st ${p.dayName} | ${p.uploadTimeIst}\n")
+            sb.append("   ${p.title}\n")
+            sb.append("   📺 ${p.platforms}\n\n")
+        }
+        sb.append("STRICT RULES:\n")
+        sb.append("1. Schedule every upload at least 1 hour early (by 5:00 PM IST) so it goes live on time.\n")
+        sb.append("2. Export clean 9:16 videos without watermarks & upload separately to YouTube Shorts + Instagram Reels.\n")
+        sb.append("3. On Wednesday & Saturday, link Tuesday's and Friday's Long Videos in YouTube's \"Related Video\" section.")
+
+        AlertDialog.Builder(this)
+            .setTitle("🎬 Full-Time Content Manager Plan")
+            .setMessage(sb.toString())
+            .setPositiveButton("Got It", null)
+            .show()
+    }
+
     private fun showDreamPopupCustomizerDialog() {
         val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
-        val etLong = EditText(this).apply { hint = "Weekly YT Long Target (e.g. 2)"; setText(store.getWeeklyLongTarget().toString()) }
-        val etShort = EditText(this).apply { hint = "Weekly YT Short Target (e.g. 2)"; setText(store.getWeeklyShortTarget().toString()) }
-        val etInstaShort = EditText(this).apply { hint = "Weekly Insta Short Target (e.g. 2)"; setText(store.getWeeklyInstaShortTarget().toString()) }
         val etTimes = EditText(this).apply {
             hint = "6 Pop-up Times (HH:mm, comma separated)"
             setText(store.getDreamPopupTimes().joinToString(","))
@@ -1018,26 +1183,20 @@ class MainActivity : AppCompatActivity() {
             text = "Enable 6x Daily Maa-er Kosto Pop-ups"
             isChecked = store.isDreamPopupsEnabled()
         }
-        lay.addView(TextView(this).apply { text = "Weekly YouTube Long Target:" }); lay.addView(etLong)
-        lay.addView(TextView(this).apply { text = "Weekly YouTube Short Target:" }); lay.addView(etShort)
-        lay.addView(TextView(this).apply { text = "Weekly Instagram Short Target:" }); lay.addView(etInstaShort)
         lay.addView(TextView(this).apply { text = "6 Daily Pop-up Times (24h HH:mm):" }); lay.addView(etTimes)
         lay.addView(TextView(this).apply { text = "Aman's Emotional Maa-er Kosto Message:" }); lay.addView(etMsg)
         lay.addView(cbOn)
 
         val scroll = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
-            .setTitle("🎬 Customize Video Target & 6x Pop-ups")
+            .setTitle("💔 Customize 6x Maa-er Kosto Pop-ups")
             .setView(scroll)
             .setPositiveButton("Save") { _, _ ->
-                etLong.text.toString().toIntOrNull()?.let { store.setWeeklyLongTarget(it) }
-                etShort.text.toString().toIntOrNull()?.let { store.setWeeklyShortTarget(it) }
-                etInstaShort.text.toString().toIntOrNull()?.let { store.setWeeklyInstaShortTarget(it) }
                 val parsed = etTimes.text.toString().split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
                 if (parsed.isNotEmpty()) store.setDreamPopupTimes(parsed.take(6))
                 store.setDreamPopupMessage(etMsg.text.toString())
                 store.setDreamPopupsEnabled(cbOn.isChecked)
-                Toast.makeText(this, "✅ Video Target & 6x Maa-er Kosto Pop-ups Saved!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "✅ 6x Maa-er Kosto Pop-ups Saved!", Toast.LENGTH_SHORT).show()
                 refreshUI()
             }
             .setNegativeButton("Cancel", null).show()
@@ -1477,33 +1636,215 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showJournalHistoryDialog() {
-        val dates = store.getAllJournalDatesDesc()
-        if (dates.isEmpty()) {
-            Toast.makeText(this, "Abhi tak koi daily journal save nahi hua hai.", Toast.LENGTH_SHORT).show()
+    private fun openUrgePanic() {
+        startActivity(Intent(this, UrgePanicActivity::class.java).putExtra("mode", "PANIC"))
+    }
+
+    private fun renderNoFapSection() {
+        val d = store.getNoFapStreakDays()
+        val best = store.getNoFapBestStreak()
+        val urges = store.getNoFapUrgesSurvived()
+        val rank = store.getNoFapRank(d)
+        val checkedToday = store.isNoFapCheckedInToday()
+
+        tvNoFapMain.text = "DAY $d / 30 CLEAN  •  $rank"
+        pbNoFap30.progress = d.coerceAtMost(30)
+        tvNoFapMeta.text = "Best: ${best}d  •  Urges Beat: $urges  •  ${store.getNoFapNextMilestone(d)}"
+        btnNoFapMarkClean.text = if (checkedToday) "✅ Today Clean Done ✓" else "✅ Mark Today Clean"
+
+        noFapGridContainer.removeAllViews()
+        val filled = d.coerceIn(0, 30)
+        for (rowIdx in 0 until 2) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                lp.bottomMargin = if (rowIdx == 0) 6 else 0
+                layoutParams = lp
+            }
+            for (col in 0 until 15) {
+                val dayNum = rowIdx * 15 + col + 1
+                val cell = TextView(this).apply {
+                    text = if (dayNum <= filled) "✓" else "$dayNum"
+                    gravity = android.view.Gravity.CENTER
+                    textSize = 8f
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    val bgColor = when {
+                        dayNum <= filled -> "#10B981"
+                        dayNum == filled + 1 -> "#F59E0B"
+                        else -> "#1E293B"
+                    }
+                    val txtColor = if (dayNum <= filled + 1) "#04101B" else "#64748B"
+                    setBackgroundColor(android.graphics.Color.parseColor(bgColor))
+                    setTextColor(android.graphics.Color.parseColor(txtColor))
+                    val lp = LinearLayout.LayoutParams(0, 34, 1f)
+                    if (col < 14) lp.marginEnd = 4
+                    layoutParams = lp
+                }
+                row.addView(cell)
+            }
+            noFapGridContainer.addView(row)
+        }
+
+        tvMindNoFapPledge.text = store.getNoFapPledge()
+        val trap = store.getNoFapLastTriggerWarning()
+        tvMindNoFapLastTrap.text = if (trap.isNotBlank()) trap else "🛡️ Zero relapses logged — keep the chain unbroken!"
+        val trigCount = store.getNoFapTriggersJson().length()
+        btnViewNoFapTriggers.text = "📋 Triggers ($trigCount)"
+    }
+
+    private fun showNoFapRelapseDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
+        val tv = TextView(this).apply {
+            text = "Honest accountability: Streak reset hoye Day 0 hobe (Best: ${store.getNoFapBestStreak()}d safe thakbe).\n\nKon somoy ar kiser jonno trigger holo likho jate same trap-e ar na poro:"
+        }
+        val etTrig = EditText(this).apply {
+            hint = "e.g. Raat 12tay eka Reels / stress / boredom"
+            minLines = 2
+        }
+        lay.addView(tv); lay.addView(etTrig)
+        AlertDialog.Builder(this)
+            .setTitle("↺ Honest Relapse & Trigger Log")
+            .setView(lay)
+            .setPositiveButton("LOG & RESET TO DAY 0") { _, _ ->
+                val trig = etTrig.text.toString().trim()
+                if (trig.length < 4) {
+                    Toast.makeText(this, "Trigger-ta likho age!", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                store.logNoFapRelapse(trig)
+                VibrationHelper.strongAlert(this)
+                Toast.makeText(this, "Trigger saved. Notun kore Day 1 start koro!", Toast.LENGTH_LONG).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showEditNoFapPledgeDialog() {
+        val et = EditText(this).apply {
+            setText(store.getNoFapPledge())
+            minLines = 4
+            setPadding(36, 24, 36, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("✏ Edit Your 30-Day Clean Pledge")
+            .setView(et)
+            .setPositiveButton("SAVE PLEDGE") { _, _ ->
+                store.setNoFapPledge(et.text.toString())
+                VibrationHelper.success(this)
+                Toast.makeText(this, "✅ Pledge Updated!", Toast.LENGTH_SHORT).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showNoFapTriggersDialog() {
+        val arr = store.getNoFapTriggersJson()
+        if (arr.length() == 0) {
+            Toast.makeText(this, "🛡️ Kono relapse trigger log nei! Keep staying clean!", Toast.LENGTH_LONG).show()
             return
         }
-        val labels = dates.map { d ->
-            val e = store.getJournalEntry(d)
-            val dn = e?.optInt("day_num", 1) ?: 1
-            val hasSum = !(e?.optString("summary", "").isNullOrBlank())
-            "📅 $d (Day $dn) ${if (hasSum) "✨ Summary" else "📝 Raw"}"
-        }.toTypedArray()
+        val items = Array(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            "⚠️ ${o.optString("date")} ${o.optString("time")} (Lost ${o.optInt("lost_days")}d)\n→ ${o.optString("trigger")}"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("📋 Past Trigger Traps (${arr.length()})")
+            .setItems(items, null)
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showNoFapGuardDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 10) }
+        val cb = CheckBox(this).apply {
+            text = "Enable Auto High-Risk Clean Guard Alerts"
+            isChecked = store.isNoFapGuardEnabled()
+        }
+        val tv = TextView(this).apply { text = "\nGuard Pop-up Times (24h HH:mm, comma-separated):" }
+        val etTimes = EditText(this).apply {
+            hint = "09:30,22:15,00:15"
+            setText(store.getNoFapGuardTimes().joinToString(","))
+        }
+        val btnTestGuard = Button(this).apply {
+            text = "▶ Test Guard Alert Now"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, UrgePanicActivity::class.java).apply {
+                    putExtra("mode", "GUARD")
+                    putExtra("slot", "TEST GUARD")
+                })
+            }
+        }
+        lay.addView(cb); lay.addView(tv); lay.addView(etTimes); lay.addView(btnTestGuard)
+        AlertDialog.Builder(this)
+            .setTitle("🔔 30-Day Clean Guard Schedule")
+            .setView(ScrollView(this).apply { addView(lay) })
+            .setPositiveButton("SAVE") { _, _ ->
+                store.setNoFapGuardEnabled(cb.isChecked)
+                val parsed = etTimes.text.toString().split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
+                if (parsed.isNotEmpty()) store.setNoFapGuardTimes(parsed)
+                VibrationHelper.success(this)
+                Toast.makeText(this, "✅ Clean Guard Schedule Saved!", Toast.LENGTH_SHORT).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showDuaScheduleDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 12) }
+        val cbM = CheckBox(this).apply {
+            text = "Enable Mandatory Morning Wake-Up Dua + Tasbih + 1K Astag"
+            isChecked = store.isMorningDuaEnabled()
+        }
+        var mH = store.getMorningDuaStartHour()
+        var mM = store.getMorningDuaStartMin()
+        val btnMTime = Button(this).apply { text = "🌅 Morning Start: ${format12HourAmPm(mH, mM)} (Tap to change)" }
+        btnMTime.setOnClickListener {
+            TimePickerDialog(this, { _, hr, min ->
+                mH = hr.coerceIn(4, 12); mM = min
+                btnMTime.text = "🌅 Morning Start: ${format12HourAmPm(mH, mM)}"
+            }, mH, mM, false).show()
+        }
+
+        val cbS = CheckBox(this).apply {
+            text = "Enable Mandatory Night Sleep Dua Popup"
+            isChecked = store.isSleepDuaEnabled()
+        }
+        var sH = store.getSleepDuaStartHour()
+        var sM = store.getSleepDuaStartMin()
+        val btnSTime = Button(this).apply { text = "🌙 Sleep Dua Time: ${format12HourAmPm(sH, sM)} (Tap to change)" }
+        btnSTime.setOnClickListener {
+            TimePickerDialog(this, { _, hr, min ->
+                sH = hr; sM = min
+                btnSTime.text = "🌙 Sleep Dua Time: ${format12HourAmPm(sH, sM)}"
+            }, sH, sM, false).show()
+        }
+
+        val btnTestM = Button(this).apply {
+            text = "▶ Preview Morning Dua + 1K Astag Popup"
+            setOnClickListener { startActivity(Intent(this@MainActivity, MorningDuaPopupActivity::class.java).putExtra("mandatory", false)) }
+        }
+        val btnTestS = Button(this).apply {
+            text = "▶ Preview Night Sleep Dua Popup"
+            setOnClickListener { startActivity(Intent(this@MainActivity, SleepDuaPopupActivity::class.java).putExtra("mandatory", false)) }
+        }
+        lay.addView(cbM); lay.addView(btnMTime); lay.addView(cbS); lay.addView(btnSTime); lay.addView(btnTestM); lay.addView(btnTestS)
 
         AlertDialog.Builder(this)
-            .setTitle("Saved Daily Journals (${dates.size})")
-            .setItems(labels) { _, idx ->
-                val d = dates[idx]
-                val e = store.getJournalEntry(d)
-                val logTxt = e?.optString("log", "")?.ifBlank { "(No raw text)" } ?: ""
-                val sumTxt = e?.optString("summary", "")?.ifBlank { "(Not summarized yet)" } ?: ""
-                AlertDialog.Builder(this)
-                    .setTitle("📅 $d — Day ${e?.optInt("day_num", 1) ?: 1}")
-                    .setMessage("✨ GEMINI SUMMARY:\n$sumTxt\n\n──────────────\n📝 FULL DAY LOG:\n$logTxt")
-                    .setPositiveButton("Close", null)
-                    .show()
+            .setTitle("🤲 Mandatory Morning & Sleep Dua Times")
+            .setView(ScrollView(this).apply { addView(lay) })
+            .setPositiveButton("SAVE") { _, _ ->
+                store.setMorningDuaEnabled(cbM.isChecked)
+                store.setMorningDuaStartTime(mH, mM)
+                store.setSleepDuaEnabled(cbS.isChecked)
+                store.setSleepDuaStartTime(sH, sM)
+                VibrationHelper.success(this)
+                Toast.makeText(this, "✅ Mandatory Dua Times Saved!", Toast.LENGTH_SHORT).show()
+                refreshUI()
             }
-            .setNegativeButton("Close", null)
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
@@ -1571,14 +1912,20 @@ class MainActivity : AppCompatActivity() {
             text = if (isOwner) "☢️ Nuclear OS Uninstall Lock: ACTIVE (100% Unbreakable ✓)" else "☢️ Nuclear OS Uninstall Lock (Optional 1-Line Laptop ADB)"
         }
         btnNuclear.setOnClickListener { showNuclearLockGuideDialog() }
-        val btnTestNight = Button(this).apply { text = "🌙 Test 11:00 PM Night Ritual (Journey → Money → Routine)" }
+        val btnDuaSched = Button(this).apply {
+            val mh = format12HourAmPm(store.getMorningDuaStartHour(), store.getMorningDuaStartMin())
+            val sh = format12HourAmPm(store.getSleepDuaStartHour(), store.getSleepDuaStartMin())
+            text = "🌅 Morning ($mh) & 🌙 Sleep ($sh) Mandatory Dua Times"
+        }
+        btnDuaSched.setOnClickListener { showDuaScheduleDialog() }
+        val btnTestNight = Button(this).apply { text = "🌙 Test 11:00 PM Night Ritual (Clean → Content → Money → Routine)" }
         btnTestNight.setOnClickListener {
             startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
                 putExtra("mandatory", false)
                 putExtra("start_step", 1)
             })
         }
-        lay.addView(btnOtaUpdate); lay.addView(btnLocalApk); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(btnNuclear); lay.addView(btnTestNight); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(btnPerm)
+        lay.addView(btnOtaUpdate); lay.addView(btnLocalApk); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(btnNuclear); lay.addView(btnDuaSched); lay.addView(btnTestNight); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(btnPerm)
 
         val scrollWrap = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
@@ -1699,14 +2046,13 @@ class MainActivity : AppCompatActivity() {
         val astag = store.getAstagToday()
         tvAstagCount.text = "$astag / 1000"
         pbAstag.progress = astag.coerceAtMost(1000)
-        tvVideoTargetSummary.text = "YT Long ${store.getWeeklyLongDone()}/${store.getWeeklyLongTarget()}  •  YT Short ${store.getWeeklyShortDone()}/${store.getWeeklyShortTarget()}  •  Insta Short ${store.getWeeklyInstaShortDone()}/${store.getWeeklyInstaShortTarget()}"
-        tvDreamTimesSummary.text = "6x Pop-ups: ${store.getDreamPopupTimes().joinToString(", ")} (${if (store.isDreamPopupsEnabled()) "ON" else "OFF"})"
-        val tomCount = store.getTomorrowRoutineTasks().size
-        tvTomorrowRoutineStatus.text = if (tomCount > 0) {
-            "🌙 Kal-er Routine Ready: $tomCount detailed tasks (Auto-loads at midnight)"
-        } else {
-            "🌙 11:00 PM Mandatory Night Check: Journey → Money → Routine"
-        }
+        btnOpenMorningDua.text = "🌅 Morning Dua (${store.getMorningDuaStatusLabel()})"
+        val sleepLbl = if (store.isSleepDuaDoneToday()) "✅ Done" else format12HourAmPm(store.getSleepDuaStartHour(), store.getSleepDuaStartMin())
+        btnOpenSleepDua.text = "🌙 Sleep Dua ($sleepLbl)"
+        renderContentCalendar()
+        tvDreamTimesSummary.text = "6x Maa-er Kosto Pop-ups: ${store.getDreamPopupTimes().joinToString(", ")} (${if (store.isDreamPopupsEnabled()) "ON" else "OFF"})"
+        val savedCount = store.getOrInitTomorrowRoutineTasks().size
+        tvTomorrowRoutineStatus.text = "🔁 $savedCount Reusable Tasks Saved (Tap any task to edit • Auto-carries to tomorrow)"
         renderMoneyCard()
         renderGymTab()
         TransformWidgetProvider.updateAll(this)
@@ -1761,18 +2107,8 @@ class MainActivity : AppCompatActivity() {
         tvMediaCount.text = "Scheduled Media Reminders (${rems.size})"
         reminderAdapter.update(rems)
 
-        // Tab 4: Mind
-        val ym = store.formatYesterdayMistakes()
-        boxYesterdayMistakes.visibility = if (ym.isNotEmpty()) View.VISIBLE else View.GONE
-        tvYesterdayMistakes.text = ym
-        tvTodayMistakes.text = store.formatTodayMistakes()
-        val savedSum = store.getTodayJournalSummary()
-        if (savedSum.isNotBlank()) {
-            tvMindAiFeedback.visibility = View.VISIBLE
-            tvMindAiFeedback.text = "✨ TODAY'S SUMMARY (SAVED):\n$savedSum"
-        }
-        val jCount = store.getAllJournalDatesDesc().size
-        btnViewJournalHistory.text = "📅 View Saved Daily Journals ($jCount days)"
+        // Tab 4: Mind & 30-Day Clean Warrior
+        renderNoFapSection()
         renderIdeaVault() 
 
 

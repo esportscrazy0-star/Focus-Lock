@@ -349,25 +349,15 @@ class TransformAccessibilityService : AccessibilityService() {
                     return
                 }
             }
+            // Even if user presses Home to escape a mandatory Dua/Ritual popup, bring it back!
+            enforceMandatoryPopupIfDue()
             return
         }
 
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("inputmethod")) return
 
-        // 2C. 11:00 PM MANDATORY NIGHT RITUAL ENFORCER (Keep popup active until Full-Day Journey + Tomorrow's Routine complete!)
-        if (store.isNightRitualMandatoryWindow() && !NightRitualPopupActivity.isVisible) {
-            val nowMs = System.currentTimeMillis()
-            if (nowMs - lastKickTs >= 5000L) {
-                lastKickTs = nowMs
-                try {
-                    startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        putExtra("mandatory", true)
-                    })
-                } catch (_: Exception) {}
-            }
-            return
-        }
+        // 2C. MANDATORY POPUPS ENFORCER (11 PM Night Ritual / Sleep Dua / Morning Dua + 1K Astag + Tasbih)
+        if (enforceMandatoryPopupIfDue()) return
 
         val blockedApps = store.getBlockedApps()
 
@@ -416,6 +406,33 @@ class TransformAccessibilityService : AccessibilityService() {
         if (!store.isAppTempUnlocked(pkg)) {
             triggerShield(pkg, "MASTER APP SHIELD", "App locked by Transformation OS. Answer AI Gatekeeper to unlock temporarily.", gateMode = "UNLOCK")
         }
+    }
+
+    private fun enforceMandatoryPopupIfDue(): Boolean {
+        if (store.isInOtaUpdateWindow()) return false
+        val anyOpen = NightRitualPopupActivity.isVisible ||
+            MorningDuaPopupActivity.isVisible ||
+            SleepDuaPopupActivity.isVisible ||
+            UrgePanicActivity.isVisible
+        if (anyOpen) return false
+        val cls = when {
+            store.isNightRitualMandatoryWindow() -> NightRitualPopupActivity::class.java
+            store.isSleepDuaMandatoryNow() -> SleepDuaPopupActivity::class.java
+            store.isMorningDuaMandatoryNow() -> MorningDuaPopupActivity::class.java
+            else -> null
+        } ?: return false
+
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - lastKickTs >= 3500L) {
+            lastKickTs = nowMs
+            try {
+                startActivity(Intent(this, cls).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra("mandatory", true)
+                })
+            } catch (_: Exception) {}
+        }
+        return true
     }
 
     private fun triggerShield(pkg: String, title: String, subtitle: String, gateMode: String?) {

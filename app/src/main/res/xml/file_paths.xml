@@ -2,6 +2,4 @@
 <paths>
     <cache-path name="apk_updates" path="." />
     <external-cache-path name="ext_apk_updates" path="." />
-    <external-files-path name="video_diary" path="Movies/" />
-    <files-path name="private_videos" path="private_videos/" />
 </paths>

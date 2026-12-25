@@ -89,6 +89,27 @@
                         <Button android:id="@+id/btnAstag100" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="+100" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
                         <Button android:id="@+id/btnAstagReset" android:layout_width="42dp" android:layout_height="34dp" android:background="@drawable/bg_btn_surface" android:text="↺" android:textColor="#FDA4AF" android:textSize="13sp" />
                     </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                        <Button android:id="@+id/btnOpenMorningDua" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="🌅 Morning Dua (⏳)" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="10sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnOpenSleepDua" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="🌙 Sleep Dua (1 AM)" android:textAllCaps="false" android:textColor="#DDD6FE" android:textSize="10sp" android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 🔥 30-DAY NO-MASTURBATION CLEAN CHALLENGE (Live Streak + 30-Box Grid + 1-Tap Urge Panic) -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card_rose">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🔥 30-DAY NO-MASTURBATION CHALLENGE" android:textColor="#FDA4AF" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.04" />
+                        <Button android:id="@+id/btnNoFapGuardSettings" android:layout_width="wrap_content" android:layout_height="28dp" android:paddingHorizontal="9dp" android:background="@drawable/bg_btn_surface" android:text="🔔 Guard" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="10sp" android:textStyle="bold" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tvNoFapMain" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="DAY 0 / 30 CLEAN  •  ⚡ SPARK" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+                    <ProgressBar android:id="@+id/pbNoFap30" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="8dp" android:layout_marginTop="8dp" android:max="30" android:progressDrawable="@drawable/prog_gold" />
+                    <TextView android:id="@+id/tvNoFapMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Best: 0d  •  Urges Beat: 0  •  Next: Day 3" android:textColor="#FFE4E6" android:textSize="11sp" />
+                    <LinearLayout android:id="@+id/noFapGridContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="8dp" />
+                    <Button android:id="@+id/btnUrgePanicHome" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_rose" android:text="🚨 URGE PANIC — 3-MIN EMERGENCY RESET" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                        <Button android:id="@+id/btnNoFapMarkClean" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1.4" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_emerald" android:text="✅ Mark Today Clean" android:textAllCaps="false" android:textColor="#04101B" android:textSize="11sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnNoFapRelapseHome" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:background="@drawable/bg_btn_surface" android:text="↺ Relapse Log" android:textAllCaps="false" android:textColor="#FDA4AF" android:textSize="11sp" android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- 💰 Custom Money Target + Daily Earnings + Deadline Tracker -->
@@ -107,22 +128,32 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Weekly Video Target (2 YT Long + 2 YT Short + 2 Insta Short) + Maa-er Kosto 6x Pop-up -->
+                <!-- 🎬 FULL-TIME CONTENT CREATION MANAGER — FIXED WEEKLY UPLOAD CALENDAR (IST) -->
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/bg_card_gold">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🎬 WEEKLY CONTENT TARGET &amp; MAA-ER KOSTO (6x)" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.04" />
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="🎬 CONTENT UPLOAD CALENDAR (IST)" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.04" />
+                        <TextView android:id="@+id/tvContentWeekScore" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingHorizontal="8dp" android:paddingVertical="3dp" android:background="@drawable/bg_pill_dark" android:text="Week: 0/7" android:textColor="#34D399" android:textSize="10sp" android:textStyle="bold" />
                     </LinearLayout>
-                    <TextView android:id="@+id/tvVideoTargetSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="YT Long 0/2  •  YT Short 0/2  •  Insta Short 0/2" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/tvDreamTimesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="6x Pop-ups: 09:00, 11:30, 14:00, 16:30, 19:30, 22:00 (ON)" android:textColor="#CBD5E1" android:textSize="11sp" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
-                        <Button android:id="@+id/btnAddLongVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_gold" android:text="+1 YT Long" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
-                        <Button android:id="@+id/btnAddShortVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_cyan" android:text="+1 YT Short" android:textAllCaps="false" android:textColor="#04101B" android:textSize="11sp" android:textStyle="bold" />
-                        <Button android:id="@+id/btnAddInstaShortVid" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:background="@drawable/bg_btn_purple" android:text="+1 Insta Short" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+
+                    <!-- 7-Day Interactive Calendar Strip (MON -> SUN) -->
+                    <LinearLayout android:id="@+id/contentCalStrip" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp" />
+
+                    <!-- Selected Day Mission Box -->
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="10dp" android:padding="11dp" android:background="@drawable/bg_card">
+                        <TextView android:id="@+id/tvContentDayMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="📅 FRIDAY (TODAY)  •  ⏰ 6:00 PM IST" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvContentDayTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Long Video #2 (8–12 min)" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvContentDayPlatform" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="📺 Platform: YouTube" android:textColor="#38BDF8" android:textSize="11sp" android:textStyle="bold" />
+                        <TextView android:id="@+id/tvContentDayRules" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="#CBD5E1" android:textSize="11sp" />
                     </LinearLayout>
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
-                        <Button android:id="@+id/btnEditDreamPopups" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="⚙ Custom Targets &amp; Times" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="11sp" />
-                        <Button android:id="@+id/btnTestDreamPopup" android:layout_width="wrap_content" android:layout_height="32dp" android:paddingHorizontal="14dp" android:background="@drawable/bg_btn_surface" android:text="▶ Test" android:textAllCaps="false" android:textColor="#34D399" android:textSize="11sp" />
+
+                    <Button android:id="@+id/btnContentToggleDone" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_emerald" android:text="✅ Mark Today's Upload Complete" android:textAllCaps="false" android:textColor="#04101B" android:textSize="12sp" android:textStyle="bold" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+                        <Button android:id="@+id/btnContentFullWeek" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1.1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="📅 Full Schedule" android:textAllCaps="false" android:textColor="#38BDF8" android:textSize="10sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnEditDreamPopups" android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1.1" android:layout_marginEnd="5dp" android:background="@drawable/bg_btn_surface" android:text="⚙ 6x Maa-er Kosto" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="10sp" />
+                        <Button android:id="@+id/btnTestDreamPopup" android:layout_width="wrap_content" android:layout_height="32dp" android:paddingHorizontal="10dp" android:background="@drawable/bg_btn_surface" android:text="▶ Test" android:textAllCaps="false" android:textColor="#34D399" android:textSize="10sp" />
                     </LinearLayout>
+                    <TextView android:id="@+id/tvDreamTimesSummary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="6x Pop-ups: 09:00, 11:30, 14:00, 16:30, 19:30, 22:00 (ON)" android:textColor="#94A3B8" android:textSize="10sp" />
                 </LinearLayout>
 
                 <!-- 180-Day Streak Heatmap Calendar -->
@@ -154,7 +185,7 @@
                     <Button android:id="@+id/btnPlanTomorrowRoutine" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginEnd="6dp" android:paddingHorizontal="10dp" android:background="@drawable/bg_btn_surface" android:text="🌙 Kal-er Plan" android:textAllCaps="false" android:textColor="#00E5FF" android:textSize="11sp" android:textStyle="bold" />
                     <Button android:id="@+id/btnAddRoutine" android:layout_width="wrap_content" android:layout_height="34dp" android:paddingHorizontal="12dp" android:background="@drawable/bg_btn_gold" android:text="+ Add Task" android:textAllCaps="false" android:textColor="#05070E" android:textSize="11sp" android:textStyle="bold" />
                 </LinearLayout>
-                <TextView android:id="@+id/tvTomorrowRoutineStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:text="🌙 11:00 PM Mandatory Night Check: Journey → Tomorrow's Routine" android:textColor="#94A3B8" android:textSize="11sp" />
+                <TextView android:id="@+id/tvTomorrowRoutineStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:text="🌙 11:00 PM Mandatory Night Check: Clean → Content → Money → Routine" android:textColor="#94A3B8" android:textSize="11sp" />
 
                 <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvRoutine" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" />
             </LinearLayout>
@@ -268,11 +299,16 @@
 
 
 
-                <!-- Yesterday's Mistakes Zero-Repeat Warning -->
-                <LinearLayout android:id="@+id/boxYesterdayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:layout_marginBottom="14dp" android:background="@drawable/bg_card_rose" android:visibility="gone">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🚫 KALER BHUL — AAJ REPEAT KORBE NA" android:textColor="#FDA4AF" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/tvYesterdayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="#FFE4E6" android:textSize="13sp" />
-                    <Button android:id="@+id/btnAvoidedMistakes" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_emerald" android:text="Aaj Avoid Korechi ✓" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
+                <!-- 🛡️ 30-DAY CLEAN PLEDGE & TRIGGER SHIELD (Replaces Bloat Journal!) -->
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:layout_marginBottom="14dp" android:background="@drawable/bg_card_rose">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="🛡️ 30-DAY CLEAN PLEDGE &amp; TRIGGER SHIELD" android:textColor="#FDA4AF" android:textSize="14sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/tvMindNoFapPledge" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="#FFFFFF" android:textSize="12sp" />
+                    <TextView android:id="@+id/tvMindNoFapLastTrap" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+                        <Button android:id="@+id/btnEditNoFapPledge" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="✏ Edit Pledge" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="11sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnViewNoFapTriggers" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/bg_btn_surface" android:text="📋 Triggers (0)" android:textAllCaps="false" android:textColor="#FDA4AF" android:textSize="11sp" android:textStyle="bold" />
+                        <Button android:id="@+id/btnPanicFromMind" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_btn_rose" android:text="🚨 Panic" android:textAllCaps="false" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- 💡 IDEA VAULT & SMART SPARKS (Quick Capture + Rotating Alerts + AI Plan) -->
@@ -300,20 +336,7 @@
                     <LinearLayout android:id="@+id/ideaListContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="10dp" />
                 </LinearLayout>
 
-                <!-- Daily Full-Day Diary + Gemini Summarize & Per-Day Archive -->
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="15dp" android:background="@drawable/bg_card">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="📓 Daily Full-Day Journal (Per-Day Saved)" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Aaj subah se raat tak kya kiya, sab likho — Gemini summarize karke date-wise save kar dega." android:textColor="#94A3B8" android:textSize="11sp" />
-                    <EditText android:id="@+id/etWorkLog" android:layout_width="match_parent" android:layout_height="150dp" android:layout_marginTop="10dp" android:padding="12dp" android:gravity="top|start" android:background="@drawable/bg_input" android:hint="Aaj mere saath kya hua, maine full day kya kiya..." android:textColor="#FFFFFF" android:textColorHint="#64748B" android:textSize="13sp" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
-                        <Button android:id="@+id/btnSaveWorkLog" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="8dp" android:background="@drawable/bg_btn_cyan" android:text="💾 Save Today" android:textAllCaps="false" android:textColor="#04101B" android:textStyle="bold" />
-                        <Button android:id="@+id/btnAddMistake" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:background="@drawable/bg_btn_rose" android:text="+ Log Mistake" android:textAllCaps="false" android:textColor="#FFFFFF" android:textStyle="bold" />
-                    </LinearLayout>
-                    <Button android:id="@+id/btnAiAnalyzeMind" android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_gold" android:text="✨ Gemini Summarize &amp; Save Day" android:textAllCaps="false" android:textColor="#05070E" android:textSize="13sp" android:textStyle="bold" />
-                    <TextView android:id="@+id/tvMindAiFeedback" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:padding="12dp" android:background="@drawable/bg_card_cyan" android:textColor="#E0F2FE" android:textSize="12sp" android:visibility="gone" />
-                    <TextView android:id="@+id/tvTodayMistakes" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="#FDA4AF" android:textSize="12sp" />
-                    <Button android:id="@+id/btnViewJournalHistory" android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:background="@drawable/bg_btn_surface" android:text="📅 View Saved Daily Journals (0 days)" android:textAllCaps="false" android:textColor="#FBBF24" android:textSize="12sp" android:textStyle="bold" />
-                </LinearLayout>
+
 
             </LinearLayout>
         </ScrollView>

@@ -239,43 +239,6 @@ object AiGatekeeperEngine {
         }
     }
 
-    fun generateWeaknessFix(weakness: String, store: TransformStore): String {
-        val (raw, _) = callGeminiDetailed(
-            store.getGeminiKey(),
-            "You are a direct, Anti-Yes-Man 6-Month Transformation Coach. Give ONE sharp 2-sentence action rule in Banglish to kill this weakness in 7 days.",
-            "WEAKNESS: $weakness", 160
-        )
-        return raw ?: "Trigger ashlei phone 5 foot dure rekhe 1h Hardcore Mode ON korbe ar 1 glass jol khabe."
-    }
-
-    fun analyzeMindJournal(workLog: String, todayMistakes: String, store: TransformStore): String {
-        val (raw, err) = callGeminiDetailed(
-            store.getGeminiKey(),
-            "You are a strict Anti-Yes-Man 6-Month Transformation Coach. Analyze the user's daily work & mistakes. Never flatter. Give: 1) Real flaw/blindspot, 2) Exact fix for tomorrow. Max 4 crisp lines in Banglish.",
-            "DAY: ${store.getChallengeDay()}/180\nDAILY PROGRESS: ${store.getDailyProgressPct()}%\nWORK LOG: $workLog\nMISTAKES: $todayMistakes",
-            260
-        )
-        return raw ?: "Gemini API key add koro Settings (⚙)-e live AI analysis-er jonno. ($err)"
-    }
-
-    fun summarizeFullDayJournal(fullDayText: String, todayMistakes: String, store: TransformStore): Pair<Boolean, String> {
-        val clean = fullDayText.trim()
-        if (clean.length < 10) return false to "Pehle aaj ke din ke baare mein thoda likho (min 10 chars)."
-        val sys = """
-            You are the user's personal 6-Month Transformation Coach.
-            Summarize the user's full-day diary cleanly in simple Hinglish/Banglish (max 5 crisp bullet points):
-            • Main Highlights (aaj kya hua)
-            • Wins (kya acha kiya)
-            • Durbolota / Time Waste & Direct Fix (kahan weak pade aur kal kaise rokna hai)
-            • Tomorrow's #1 Focus
-            Be honest, direct, and grounded.
-        """.trimIndent()
-        val prompt = "DAY: ${store.getChallengeDay()}/180\nDATE: ${store.todayKey()}\nDAILY PROGRESS: ${store.getDailyProgressPct()}%\nFULL DAY LOG:\n$clean\nMISTAKES:\n$todayMistakes"
-        val (raw, err) = callGeminiDetailed(store.getGeminiKey(), sys, prompt, 320)
-        return if (raw != null) true to raw
-        else false to "Gemini API error: $err (Settings ⚙ mein key check karo)"
-    }
-
     fun askFitnessCoach(userUpdate: String, store: TransformStore): Pair<Boolean, String> {
         val sys = """
             You are my dedicated Personal Fitness Coach, Strength & Conditioning Specialist, Sports Nutrition Planner, and 6-Month Transformation Accountability Mentor.

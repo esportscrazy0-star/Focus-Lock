@@ -11,8 +11,8 @@ android {
         applicationId = "com.personal.transformos"
         minSdk = 26
         targetSdk = 34
-        versionCode = 46
-        versionName = "5.23-MoneyTargetAndInstallFix"
+        versionCode = 49
+        versionName = "5.26-MorningSleepDuaReusableRoutine"
     }
 
     signingConfigs {

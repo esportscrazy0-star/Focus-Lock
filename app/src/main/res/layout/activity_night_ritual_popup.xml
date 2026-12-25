@@ -28,7 +28,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="STEP 1/3: DAILY FULL-DAY JOURNEY"
+            android:text="STEP 1/4: 30-DAY CLEAN CHECK-IN"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -38,68 +38,251 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Aaj subah se raat tak full day kya kiya detail mein likho. Complete na karne tak popup nahi jayega!"
+            android:text="Nijer kache 100% honest thako — aaj pura din ki 100% clean chile?"
             android:textColor="#94A3B8"
             android:textSize="12sp" />
 
-        <!-- STEP 1/3: DAILY FULL-DAY JOURNEY -->
+        <!-- STEP 1/4: 30-DAY CLEAN CHALLENGE CHECK-IN -->
         <LinearLayout
             android:id="@+id/boxNightStep1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:background="@drawable/bg_card"
+            android:background="@drawable/bg_card_rose"
             android:orientation="vertical"
             android:padding="15dp">
 
-            <EditText
-                android:id="@+id/etNightJourney"
-                android:layout_width="match_parent"
-                android:layout_height="220dp"
-                android:background="@drawable/bg_input"
-                android:gravity="top|start"
-                android:hint="Aaj subah se raat 11 baje tak kya-kya kiya? Kya complete hua, kahan time waste hua, kya seekha — detail mein likho..."
-                android:padding="12dp"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
-                android:textSize="14sp" />
-
             <TextView
-                android:id="@+id/tvNightCharCount"
+                android:id="@+id/tvNightCleanStreak"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="0 / 30+ characters required"
+                android:text="🔥 DAY 0 / 30 CLEAN  •  ⚡ SPARK"
                 android:textColor="#FBBF24"
-                android:textSize="11sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
-            <CheckBox
-                android:id="@+id/cbNightAiSummary"
+            <ProgressBar
+                android:id="@+id/pbNightClean"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_marginTop="8dp"
+                android:max="30"
+                android:progressDrawable="@drawable/prog_gold" />
+
+            <TextView
+                android:id="@+id/tvNightCleanMeta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:checked="true"
-                android:text="✨ Save Gemini AI Summary in Background"
-                android:textColor="#CBD5E1"
+                android:layout_marginTop="8dp"
+                android:text="Best Streak: 0d  •  Urges Survived: 0"
+                android:textColor="#FFE4E6"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvNightCleanPledge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_card"
+                android:padding="12dp"
+                android:textColor="#E2E8F0"
                 android:textSize="12sp" />
 
             <Button
-                android:id="@+id/btnNightNextStep"
+                android:id="@+id/btnNightCleanYes"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_btn_emerald"
+                android:text="✅ YES — AAJ 100% CLEAN CHILAM! (+1 DAY)"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnNightCleanRelapseToggle"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_btn_surface"
+                android:text="❌ Relapsed Today (Honest Reset &amp; Trigger Log)"
+                android:textAllCaps="false"
+                android:textColor="#FDA4AF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/boxNightRelapseForm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/etNightRelapseTrigger"
+                    android:layout_width="match_parent"
+                    android:layout_height="72dp"
+                    android:background="@drawable/bg_input"
+                    android:gravity="top|start"
+                    android:hint="Kon somoy ar kiser jonno relapse holo? (e.g. Raat-e eka Reels / bored / stress)..."
+                    android:padding="10dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#64748B"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnNightConfirmRelapse"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_btn_rose"
+                    android:text="💾 LOG TRIGGER, RESET TO DAY 0 &amp; NEXT →"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- STEP 2/4: TODAY'S CONTENT CREATION MANAGER CHECK-IN -->
+        <LinearLayout
+            android:id="@+id/boxNightStep2Content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card_gold"
+            android:orientation="vertical"
+            android:padding="15dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvNightContentHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="📅 FRIDAY  •  ⏰ 6:00 PM IST  •  Week 0/7"
+                android:textColor="#FBBF24"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvNightContentTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="🎬 Long Video #2 (8–12 min)"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvNightContentPlatform"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="📺 Platform: YouTube"
+                android:textColor="#FEF3C7"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="⚡ STRICT RULES CHECKLIST"
+                    android:textColor="#00E5FF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvNightContentRules"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="#E2E8F0"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvNightContentStatusBadge"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Aajker fixed upload/content kaj ki complete hoyeche?"
+                android:textColor="#FDE68A"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnNightContentYes"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="12dp"
-                android:background="@drawable/bg_btn_gold"
-                android:text="💾 SAVE JOURNEY &amp; NEXT: MONEY TARGET →"
+                android:background="@drawable/bg_btn_emerald"
+                android:text="✅ YES — COMPLETE HOYECHE! → NEXT"
                 android:textAllCaps="false"
-                android:textColor="#05070E"
+                android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnNightContentMissToggle"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_btn_surface"
+                android:text="❌ NO — Aaj Miss Hoyeche (Reason Likho)"
+                android:textAllCaps="false"
+                android:textColor="#FDA4AF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/boxNightContentMissForm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/etNightContentMissReason"
+                    android:layout_width="match_parent"
+                    android:layout_height="68dp"
+                    android:background="@drawable/bg_input"
+                    android:gravity="top|start"
+                    android:hint="Keno miss holo? (e.g. Editing late, scripting pending, time waste)..."
+                    android:padding="10dp"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#64748B"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnNightConfirmContentMiss"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_btn_rose"
+                    android:text="💾 LOG MISSED &amp; NEXT: MONEY TARGET →"
+                    android:textAllCaps="false"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- STEP 2/3: TODAY'S MONEY TARGET CHECK-IN -->
+        <!-- STEP 3/4: TODAY'S MONEY TARGET CHECK-IN -->
         <LinearLayout
-            android:id="@+id/boxNightStep2Money"
+            android:id="@+id/boxNightStep3Money"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -140,7 +323,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="Aaj kitna paisa aaya? (Agar ₹0 aaya toh 0 likhein — honest report zaroori hai!)"
+                android:text="Aaj koto taka income holo? (Jodi ₹0 hoy tobe 0 likho — honest report dorkar!)"
                 android:textColor="#E2E8F0"
                 android:textSize="12sp" />
 
@@ -241,9 +424,9 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- STEP 3/3: TOMORROW'S DETAILED ROUTINE SETUP -->
+        <!-- STEP 4/4: TOMORROW'S DETAILED ROUTINE SETUP -->
         <LinearLayout
-            android:id="@+id/boxNightStep3"
+            android:id="@+id/boxNightStep4"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
@@ -303,7 +486,7 @@
                     android:layout_height="44dp"
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_input"
-                    android:hint="Kal kya kaam karna hai? (e.g. GTA 6 script &amp; voiceover)"
+                    android:hint="Kal ki kaj korbe? (e.g. GTA 6 script &amp; voiceover)"
                     android:paddingHorizontal="12dp"
                     android:singleLine="true"
                     android:textColor="#FFFFFF"

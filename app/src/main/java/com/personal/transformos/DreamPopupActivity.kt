@@ -24,8 +24,14 @@ class DreamPopupActivity : AppCompatActivity() {
         val slot = intent.getStringExtra("slot") ?: "DREAM & TARGET CHECK"
         findViewById<TextView>(R.id.tvDreamSlot).text = "🔥 $slot • DAY ${store.getChallengeDay()}/180"
         findViewById<TextView>(R.id.tvDreamMessage).text = store.getDreamPopupMessage()
+        val cPlan = store.getTodayContentPlan()
+        val cStatus = when (store.getContentDayStatus(cPlan.dayKey)) {
+            "DONE" -> "✅ DONE"
+            "MISSED" -> "❌ MISSED"
+            else -> "⏳ PENDING"
+        }
         findViewById<TextView>(R.id.tvDreamVideoStatus).text =
-            "🎬 Weekly: YT Long ${store.getWeeklyLongDone()}/${store.getWeeklyLongTarget()} • YT Short ${store.getWeeklyShortDone()}/${store.getWeeklyShortTarget()} • Insta Short ${store.getWeeklyInstaShortDone()}/${store.getWeeklyInstaShortTarget()}"
+            "🎬 Today (${cPlan.dayKey} • ${cPlan.uploadTimeIst}): ${cPlan.title} [$cStatus] • Week ${store.getWeeklyContentDoneCount()}/7"
         findViewById<TextView>(R.id.tvDreamAstagStatus).text =
             "📿 Astagfirullah Today: ${store.getAstagToday()} / 1000"
         findViewById<Button>(R.id.btnDreamLockIn).setOnClickListener {

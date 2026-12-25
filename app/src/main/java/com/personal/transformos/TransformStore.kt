@@ -32,15 +32,6 @@ data class MediaReminder(
     val enabled: Boolean
 )
 
-data class VoiceSection(
-    val id: String,
-    val sectionNumber: Int,
-    val name: String,
-    val text: String,
-    val audioPath: String, // local mp3/m4a file path if ElevenLabs or Recorded
-    val audioSource: String // TTS, ELEVENLABS, RECORDED
-)
-
 data class IdeaItem(
     val id: String,
     val title: String,
@@ -61,6 +52,18 @@ data class MoneyEntry(
     val timestamp: Long
 )
 
+data class ContentDayPlan(
+    val dayKey: String,         // MON..SUN
+    val dayName: String,        // Monday..Sunday
+    val uploadTimeIst: String,  // 6:30 PM IST, 6:00 PM IST, No Upload
+    val title: String,
+    val platforms: String,
+    val isUploadDay: Boolean,
+    val isShortDay: Boolean,
+    val needsRelatedLink: Boolean,
+    val relatedLongHint: String
+)
+
 class TransformStore(context: Context) {
     private val prefs = context.getSharedPreferences("transform_os_6month_v1", Context.MODE_PRIVATE)
 
@@ -70,7 +73,7 @@ class TransformStore(context: Context) {
         const val INSTA_MIN_LIMIT_MIN = 0
         const val GLASS_ML = 250
         const val CHALLENGE_DAYS = 180
-        const val WEAKNESS_KILL_DAYS = 7
+        const val NOFAP_TARGET_DAYS = 30
 
         val INSTAGRAM_PKGS = setOf("com.instagram.android", "com.instagram.lite")
 
@@ -150,11 +153,7 @@ class TransformStore(context: Context) {
                 yMissed.forEach { missedArr.put(it) }
                 prefs.edit().putString("yesterday_missed_tasks_json", missedArr.toString()).apply()
 
-                // Rollover today's mistakes into yesterday's mistakes for Zero-Repeat Guard
-                val prevTodayMistakes = prefs.getString("today_mistakes_json", "[]") ?: "[]"
-                if (prevTodayMistakes != "[]") {
-                    prefs.edit().putString("yesterday_mistakes_json", prevTodayMistakes).apply()
-                }
+
             }
 
             // Load Tomorrow's planned detailed routine if set last night; otherwise reset yesterday's checkmarks
@@ -179,10 +178,10 @@ class TransformStore(context: Context) {
                 .putInt("insta_used_sec", 0)
                 .putInt("water_glasses_today", 0)
                 .putInt("porn_blocks_today", 0)
-                .putString("today_work_log", "")
-                .putString("today_mistakes_json", "[]")
                 .putStringSet("fired_triggers", emptySet())
                 .putStringSet("past_excuses", emptySet())
+                .putLong("morning_dua_snooze_until", 0L)
+                .putLong("sleep_dua_snooze_until", 0L)
                 .apply()
         }
     }
@@ -260,37 +259,78 @@ class TransformStore(context: Context) {
         val list = getRoutineTasks()
         list.add(RoutineTask(UUID.randomUUID().toString(), title.trim(), pillar.uppercase(Locale.US), false, timeSlot.trim(), details.trim()))
         saveRoutineTasks(list)
+        if (!isTomorrowRoutineFixedToday() && getTomorrowRoutineTasksRaw().isNotEmpty()) {
+            saveTomorrowRoutineTasks(list.map { it.copy(done = false) })
+        }
     }
 
-    fun getTomorrowRoutineTasks(): MutableList<RoutineTask> {
-        ensureInitializedAndRollover()
-        return getTomorrowRoutineTasksRaw()
+    fun updateRoutineTask(id: String, title: String, pillar: String, timeSlot: String = "", details: String = "") {
+        val list = getRoutineTasks().map {
+            if (it.id == id) it.copy(
+                title = title.trim(),
+                pillar = pillar.uppercase(Locale.US),
+                timeSlot = timeSlot.trim(),
+                details = details.trim()
+            ) else it
+        }
+        saveRoutineTasks(list)
+        if (!isTomorrowRoutineFixedToday() && getTomorrowRoutineTasksRaw().isNotEmpty()) {
+            saveTomorrowRoutineTasks(list.map { it.copy(done = false) })
+        }
     }
+
+    // Persistent Reusable Routine: automatically pre-loads your saved tasks so you NEVER rewrite daily!
+    fun getOrInitTomorrowRoutineTasks(): MutableList<RoutineTask> {
+        ensureInitializedAndRollover()
+        val existing = getTomorrowRoutineTasksRaw()
+        if (existing.isNotEmpty()) return existing
+        val baseList = getRoutineTasksRaw().map { it.copy(done = false) }.toMutableList()
+        if (baseList.isNotEmpty()) {
+            saveTomorrowRoutineTasks(baseList)
+        }
+        return baseList
+    }
+
+    fun getTomorrowRoutineTasks(): MutableList<RoutineTask> = getOrInitTomorrowRoutineTasks()
 
     fun saveTomorrowRoutineTasks(list: List<RoutineTask>) {
         prefs.edit().putString("tomorrow_routine_json", serializeRoutineList(list)).apply()
     }
 
     fun addTomorrowRoutineTask(title: String, pillar: String, timeSlot: String = "", details: String = "") {
-        val list = getTomorrowRoutineTasks()
+        val list = getOrInitTomorrowRoutineTasks()
         list.add(RoutineTask(UUID.randomUUID().toString(), title.trim(), pillar.uppercase(Locale.US), false, timeSlot.trim(), details.trim()))
         saveTomorrowRoutineTasks(list)
     }
 
-    fun deleteTomorrowRoutineTask(id: String) {
-        val list = getTomorrowRoutineTasks().filterNot { it.id == id }
+    fun updateTomorrowRoutineTask(id: String, title: String, pillar: String, timeSlot: String = "", details: String = "") {
+        val list = getOrInitTomorrowRoutineTasks().map {
+            if (it.id == id) it.copy(
+                title = title.trim(),
+                pillar = pillar.uppercase(Locale.US),
+                timeSlot = timeSlot.trim(),
+                details = details.trim()
+            ) else it
+        }
         saveTomorrowRoutineTasks(list)
     }
 
-    // ── 11:00 PM Mandatory 3-Step Night Ritual (Journey -> Money -> Routine) ──
-    fun isNightJourneyDoneToday(): Boolean = prefs.getString("night_journey_done_date", "") == todayKey()
-    fun markNightJourneyDoneToday() = prefs.edit().putString("night_journey_done_date", todayKey()).apply()
+    fun deleteTomorrowRoutineTask(id: String) {
+        val list = getOrInitTomorrowRoutineTasks().filterNot { it.id == id }
+        saveTomorrowRoutineTasks(list)
+    }
+
+    // ── 11:00 PM Mandatory 4-Step Night Ritual (Clean -> Content -> Money -> Routine) ──
+    fun isNightCleanDoneToday(): Boolean = prefs.getString("night_clean_done_date", "") == todayKey()
+    fun markNightCleanDoneToday() = prefs.edit().putString("night_clean_done_date", todayKey()).apply()
+    fun isNightContentDoneToday(): Boolean = prefs.getString("night_content_done_date", "") == todayKey()
+    fun markNightContentDoneToday() = prefs.edit().putString("night_content_done_date", todayKey()).apply()
     fun isNightMoneyDoneToday(): Boolean = prefs.getString("night_money_done_date", "") == todayKey()
     fun markNightMoneyDoneToday() = prefs.edit().putString("night_money_done_date", todayKey()).apply()
     fun isTomorrowRoutineFixedToday(): Boolean = prefs.getString("tomorrow_routine_fixed_date", "") == todayKey()
     fun markTomorrowRoutineFixedToday() = prefs.edit().putString("tomorrow_routine_fixed_date", todayKey()).apply()
     fun isNightRitualCompleteToday(): Boolean =
-        isNightJourneyDoneToday() && isNightMoneyDoneToday() && isTomorrowRoutineFixedToday()
+        isNightCleanDoneToday() && isNightContentDoneToday() && isNightMoneyDoneToday() && isTomorrowRoutineFixedToday()
     fun isNightRitualMandatoryWindow(): Boolean {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return h == 23 && !isNightRitualCompleteToday()
@@ -458,6 +498,9 @@ class TransformStore(context: Context) {
     fun deleteRoutineTask(id: String) {
         val list = getRoutineTasks().filterNot { it.id == id }
         saveRoutineTasks(list)
+        if (!isTomorrowRoutineFixedToday() && getTomorrowRoutineTasksRaw().isNotEmpty()) {
+            saveTomorrowRoutineTasks(list.map { it.copy(done = false) })
+        }
     }
 
     // ── 4 LIVE PROGRESS BARS (Daily / Weekly / 6-Month / Missed) ────────────
@@ -739,170 +782,117 @@ class TransformStore(context: Context) {
         saveMediaReminders(getMediaReminders().filterNot { it.id == id })
     }
 
-    // ── Daily Work, Mistake (Zero-Repeat) & Weakness (Durbolota) Journal ────
-    fun getTodayWorkLog(): String { ensureInitializedAndRollover(); return prefs.getString("today_work_log", "") ?: "" }
-    fun setTodayWorkLog(txt: String) {
-        ensureInitializedAndRollover()
-        prefs.edit().putString("today_work_log", txt).apply()
-        saveDailyJournalEntry(todayKey(), txt, getTodayJournalSummary())
+    // ── 🔥 30-DAY NO-MASTURBATION CLEAN CHALLENGE ENGINE ────────────────────
+    fun getNoFapStreakDays(): Int = prefs.getInt("nofap_streak_days", 0).coerceAtLeast(0)
+    fun getNoFapBestStreak(): Int = prefs.getInt("nofap_best_streak", 0).coerceAtLeast(getNoFapStreakDays())
+    fun getNoFapUrgesSurvived(): Int = prefs.getInt("nofap_urges_survived", 0).coerceAtLeast(0)
+    fun isNoFapCheckedInToday(): Boolean = prefs.getString("nofap_last_clean_date", "") == todayKey()
+    fun wasNoFapRelapsedToday(): Boolean = prefs.getString("nofap_last_relapse_date", "") == todayKey()
+
+    fun getNoFapRank(days: Int = getNoFapStreakDays()): String = when {
+        days >= 30 -> "🏆 30-DAY CHAMPION"
+        days >= 21 -> "🦁 BEAST MODE"
+        days >= 14 -> "🔥 WARRIOR"
+        days >= 7 -> "⚔️ IRON MIND"
+        days >= 3 -> "🛡️ FIGHTER"
+        else -> "⚡ SPARK"
     }
-    fun getTodayJournalSummary(): String {
-        ensureInitializedAndRollover()
-        return getJournalEntry(todayKey())?.optString("summary", "") ?: ""
+
+    fun getNoFapNextMilestone(days: Int = getNoFapStreakDays()): String = when {
+        days < 3 -> "Next Milestone: Day 3 (Urge Wave Peak Pass)"
+        days < 7 -> "Next Milestone: Day 7 (1 Week Iron Mind)"
+        days < 14 -> "Next Milestone: Day 14 (2 Weeks Dopamine Reset)"
+        days < 21 -> "Next Milestone: Day 21 (New Habit Locked)"
+        days < 30 -> "Next Milestone: Day 30 (CHAMPION 🏆)"
+        else -> "🏆 30-Day Goal Crushed! Keep Going Strong!"
     }
-    fun saveDailyJournalEntry(dateKey: String, rawLog: String, summary: String) {
-        val obj = try { JSONObject(prefs.getString("journal_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
-        val entry = JSONObject().apply {
-            put("date", dateKey)
-            put("day_num", getChallengeDay())
-            put("log", rawLog.trim())
-            put("summary", summary.trim())
+
+    fun markNoFapCleanToday(): Int {
+        ensureInitializedAndRollover()
+        val tk = todayKey()
+        if (prefs.getString("nofap_last_clean_date", "") == tk) {
+            markNightCleanDoneToday()
+            return getNoFapStreakDays()
         }
-        obj.put(dateKey, entry)
-        prefs.edit().putString("journal_history_json", obj.toString()).apply()
-    }
-    fun getJournalEntry(dateKey: String): JSONObject? {
-        val obj = try { JSONObject(prefs.getString("journal_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
-        return obj.optJSONObject(dateKey)
-    }
-    fun getAllJournalDatesDesc(): List<String> {
-        val obj = try { JSONObject(prefs.getString("journal_history_json", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
-        val list = mutableListOf<String>()
-        val keys = obj.keys()
-        while (keys.hasNext()) list.add(keys.next())
-        return list.sortedDescending()
+        val next = getNoFapStreakDays() + 1
+        val best = maxOf(getNoFapBestStreak(), next)
+        prefs.edit()
+            .putInt("nofap_streak_days", next)
+            .putInt("nofap_best_streak", best)
+            .putString("nofap_last_clean_date", tk)
+            .putString("night_clean_done_date", tk)
+            .apply()
+        return next
     }
 
-    fun getYesterdayMistakes(): JSONArray { ensureInitializedAndRollover(); return try { JSONArray(prefs.getString("yesterday_mistakes_json", "[]")) } catch (_: Exception) { JSONArray() } }
-    fun getTodayMistakes(): JSONArray { ensureInitializedAndRollover(); return try { JSONArray(prefs.getString("today_mistakes_json", "[]")) } catch (_: Exception) { JSONArray() } }
-
-    fun addTodayMistake(mistake: String, fixRule: String) {
+    fun logNoFapRelapse(triggerNote: String) {
         ensureInitializedAndRollover()
-        val clean = mistake.trim(); if (clean.isEmpty()) return
-        val arr = getTodayMistakes()
-        arr.put(JSONObject().put("mistake", clean).put("rule", fixRule.trim().ifEmpty { "Pause & execute system rule." }))
-        prefs.edit().putString("today_mistakes_json", arr.toString()).apply()
-    }
-
-    fun clearYesterdayMistakesAsAvoided() {
-        ensureInitializedAndRollover()
-        prefs.edit().putString("yesterday_mistakes_json", "[]").apply()
-    }
-
-    fun formatYesterdayMistakes(): String {
-        val arr = getYesterdayMistakes()
-        if (arr.length() == 0) return ""
-        return (0 until arr.length()).joinToString("\n") { i ->
-            val o = arr.getJSONObject(i)
-            "• ${o.optString("mistake")}\n  → Fix: ${o.optString("rule")}"
-        }
-    }
-
-    fun formatTodayMistakes(): String {
-        val arr = getTodayMistakes()
-        if (arr.length() == 0) return "Aaj ekhono kono bhul log kora hoyni."
-        return (0 until arr.length()).joinToString("\n") { i ->
-            val o = arr.getJSONObject(i)
-            "${i + 1}. ${o.optString("mistake")} → ${o.optString("rule")}"
-        }
-    }
-
-    fun getWeaknesses(): JSONArray = try { JSONArray(prefs.getString("weaknesses_json", "[]")) } catch (_: Exception) { JSONArray() }
-
-    fun addWeakness(title: String, fixPlan: String) {
-        val clean = title.trim(); if (clean.isEmpty()) return
-        val arr = getWeaknesses()
-        arr.put(JSONObject().apply {
-            put("title", clean)
-            put("fix", fixPlan.trim().ifEmpty { "Accepted — 7-day strict elimination mode." })
-            put("clean_days", 0)
-            put("status", "ACTIVE")
+        val tk = todayKey()
+        val nowTime = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
+        val prevStreak = getNoFapStreakDays()
+        val cleanTrigger = triggerNote.trim().ifBlank { "Trigger not specified" }
+        val arr = getNoFapTriggersJson()
+        val nextArr = JSONArray()
+        nextArr.put(JSONObject().apply {
+            put("date", tk)
+            put("time", nowTime)
+            put("lost_days", prevStreak)
+            put("trigger", cleanTrigger)
         })
-        prefs.edit().putString("weaknesses_json", arr.toString()).apply()
-    }
-
-    fun updateWeaknessDay(index: Int, cleanDay: Boolean) {
-        val arr = getWeaknesses()
-        val o = arr.optJSONObject(index) ?: return
-        if (cleanDay) {
-            val next = o.optInt("clean_days", 0) + 1
-            o.put("clean_days", next)
-            if (next >= WEAKNESS_KILL_DAYS) o.put("status", "ELIMINATED")
-        } else {
-            o.put("clean_days", 0); o.put("status", "ACTIVE")
+        for (i in 0 until arr.length().coerceAtMost(49)) {
+            nextArr.put(arr.getJSONObject(i))
         }
-        prefs.edit().putString("weaknesses_json", arr.toString()).apply()
+        prefs.edit()
+            .putInt("nofap_streak_days", 0)
+            .putString("nofap_last_relapse_date", tk)
+            .putString("nofap_last_clean_date", "")
+            .putString("nofap_triggers_json", nextArr.toString())
+            .putString("night_clean_done_date", tk)
+            .apply()
     }
 
-    fun formatWeaknesses(): String {
-        val arr = getWeaknesses()
-        if (arr.length() == 0) return "Kono durbolota add kora hoyni. '+ Add & Accept Durbolota' tap koro!"
-        return (0 until arr.length()).joinToString("\n\n") { i ->
-            val o = arr.getJSONObject(i)
-            val badge = if (o.optString("status") == "ELIMINATED") "✅ SHESH!" else "🔥 ${o.optInt("clean_days")}/$WEAKNESS_KILL_DAYS days"
-            "${i + 1}. ${o.optString("title")} [$badge]\n   Fix: ${o.optString("fix")}"
+    fun incNoFapUrgeSurvived(): Int {
+        val next = getNoFapUrgesSurvived() + 1
+        prefs.edit().putInt("nofap_urges_survived", next).apply()
+        return next
+    }
+
+    fun getNoFapTriggersJson(): JSONArray {
+        val raw = prefs.getString("nofap_triggers_json", "[]") ?: "[]"
+        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+    }
+
+    fun getNoFapLastTriggerWarning(): String {
+        val arr = getNoFapTriggersJson()
+        if (arr.length() == 0) return ""
+        val o = arr.optJSONObject(0) ?: return ""
+        return "⚠️ Last Trap (${o.optString("date")} ${o.optString("time")}): ${o.optString("trigger")}"
+    }
+
+    fun getNoFapPledge(): String = prefs.getString(
+        "nofap_pledge_text",
+        "30-DAY PROMISE: Jai hoye jak, ami 10 second-er cheap pleasure-er jonno amar energy, confidence, Maa-er sopno ar 6-Month Transformation nosto korbo na! Urge aslei phone rakhbo, thanda jol khabo, ar kaaje lagbo."
+    ) ?: ""
+
+    fun setNoFapPledge(msg: String) {
+        if (msg.isNotBlank()) prefs.edit().putString("nofap_pledge_text", msg.trim()).apply()
+    }
+
+    fun isNoFapGuardEnabled(): Boolean = prefs.getBoolean("nofap_guard_enabled", true)
+    fun setNoFapGuardEnabled(v: Boolean) = prefs.edit().putBoolean("nofap_guard_enabled", v).apply()
+
+    fun getNoFapGuardTimes(): List<String> {
+        val def = "09:30,22:15,00:15"
+        val raw = prefs.getString("nofap_guard_times", def) ?: def
+        val parts = raw.split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
+        return if (parts.isNotEmpty()) parts.take(6) else listOf("09:30", "22:15", "00:15")
+    }
+
+    fun setNoFapGuardTimes(times: List<String>) {
+        val clean = times.map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }.take(6)
+        if (clean.isNotEmpty()) {
+            prefs.edit().putString("nofap_guard_times", clean.joinToString(",")).apply()
         }
-    }
-
-    // ── Text-to-Voice Section Vault (1, 2, 3, 4... with Custom Name) ────────
-    fun getVoiceSections(): MutableList<VoiceSection> {
-        val raw = prefs.getString("voice_sections_json", "[]") ?: "[]"
-        val out = mutableListOf<VoiceSection>()
-        try {
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                out.add(
-                    VoiceSection(
-                        id = o.optString("id", UUID.randomUUID().toString()),
-                        sectionNumber = o.optInt("num", i + 1),
-                        name = o.optString("name", "Section ${i + 1}"),
-                        text = o.optString("text", ""),
-                        audioPath = o.optString("audioPath", ""),
-                        audioSource = o.optString("audioSource", "TTS")
-                    )
-                )
-            }
-        } catch (_: Exception) {}
-        return out
-    }
-
-    private fun saveVoiceSections(list: List<VoiceSection>) {
-        val arr = JSONArray()
-        list.forEachIndexed { idx, s ->
-            arr.put(JSONObject().apply {
-                put("id", s.id)
-                put("num", idx + 1)
-                put("name", s.name)
-                put("text", s.text)
-                put("audioPath", s.audioPath)
-                put("audioSource", s.audioSource)
-            })
-        }
-        prefs.edit().putString("voice_sections_json", arr.toString()).apply()
-    }
-
-    fun addVoiceSection(name: String, text: String, audioPath: String = "", source: String = "TTS"): VoiceSection {
-        val list = getVoiceSections()
-        val item = VoiceSection(
-            id = UUID.randomUUID().toString(),
-            sectionNumber = list.size + 1,
-            name = name.trim().ifEmpty { "Voice Note #${list.size + 1}" },
-            text = text.trim(),
-            audioPath = audioPath,
-            audioSource = source
-        )
-        list.add(item)
-        saveVoiceSections(list)
-        return item
-    }
-
-    fun updateVoiceSectionAudio(id: String, audioPath: String, source: String) {
-        saveVoiceSections(getVoiceSections().map { if (it.id == id) it.copy(audioPath = audioPath, audioSource = source) else it })
-    }
-
-    fun deleteVoiceSection(id: String) {
-        saveVoiceSections(getVoiceSections().filterNot { it.id == id })
     }
 
     // ── All-Time HUD: Floating Top Pill & Live Status Bar Icon ───────────────
@@ -928,32 +918,298 @@ class TransformStore(context: Context) {
         prefs.edit().putInt("astag_count_${todayKey()}", 0).apply()
     }
 
-    // ── WEEKLY VIDEO TARGET (Default: 2 Long + 2 Short, Customizable) ────────
-    private fun currentWeekKey(): String {
+    // ── 🌅 MANDATORY MORNING WAKE-UP DUA + TASBIH + 1K ASTAGFIRULLAH ─────────
+    fun isMorningDuaEnabled(): Boolean = prefs.getBoolean("morning_dua_enabled", true)
+    fun setMorningDuaEnabled(v: Boolean) = prefs.edit().putBoolean("morning_dua_enabled", v).apply()
+    fun getMorningDuaStartHour(): Int = prefs.getInt("morning_dua_start_hour", 7).coerceIn(4, 12)
+    fun setMorningDuaStartHour(h: Int) = prefs.edit().putInt("morning_dua_start_hour", h.coerceIn(4, 12)).apply()
+    fun getMorningDuaStartMin(): Int = prefs.getInt("morning_dua_start_min", 0).coerceIn(0, 59)
+    fun setMorningDuaStartTime(h: Int, m: Int) {
+        prefs.edit()
+            .putInt("morning_dua_start_hour", h.coerceIn(4, 12))
+            .putInt("morning_dua_start_min", m.coerceIn(0, 59))
+            .apply()
+    }
+
+    fun isMorningDuaDoneToday(): Boolean = prefs.getString("morning_dua_done_date", "") == todayKey()
+    fun markMorningDuaDoneToday() {
+        prefs.edit()
+            .putString("morning_dua_done_date", todayKey())
+            .putLong("morning_dua_snooze_until", 0L)
+            .apply()
+    }
+
+    fun isMorningWakeDuaReadToday(): Boolean = prefs.getBoolean("morning_wake_dua_${todayKey()}", false)
+    fun setMorningWakeDuaReadToday(v: Boolean) = prefs.edit().putBoolean("morning_wake_dua_${todayKey()}", v).apply()
+
+    fun getMorningTasbihSubhan(): Int = prefs.getInt("morning_tasbih_subhan_${todayKey()}", 0).coerceIn(0, 33)
+    fun addMorningTasbihSubhan(delta: Int): Int {
+        val next = (getMorningTasbihSubhan() + delta).coerceIn(0, 33)
+        prefs.edit().putInt("morning_tasbih_subhan_${todayKey()}", next).apply()
+        return next
+    }
+
+    fun getMorningTasbihAlhamd(): Int = prefs.getInt("morning_tasbih_alhamd_${todayKey()}", 0).coerceIn(0, 33)
+    fun addMorningTasbihAlhamd(delta: Int): Int {
+        val next = (getMorningTasbihAlhamd() + delta).coerceIn(0, 33)
+        prefs.edit().putInt("morning_tasbih_alhamd_${todayKey()}", next).apply()
+        return next
+    }
+
+    fun getMorningTasbihAllahu(): Int = prefs.getInt("morning_tasbih_allahu_${todayKey()}", 0).coerceIn(0, 34)
+    fun addMorningTasbihAllahu(delta: Int): Int {
+        val next = (getMorningTasbihAllahu() + delta).coerceIn(0, 34)
+        prefs.edit().putInt("morning_tasbih_allahu_${todayKey()}", next).apply()
+        return next
+    }
+
+    fun isMorningTasbihCompleteToday(): Boolean =
+        getMorningTasbihSubhan() >= 33 && getMorningTasbihAlhamd() >= 33 && getMorningTasbihAllahu() >= 34
+
+    fun isMorningAllRequirementsCompleteToday(): Boolean =
+        isMorningWakeDuaReadToday() && isMorningTasbihCompleteToday() && getAstagToday() >= 1000
+
+    fun getMorningDuaSnoozeUntil(): Long = prefs.getLong("morning_dua_snooze_until", 0L)
+    fun setMorningDuaSnoozeUntil(ts: Long) = prefs.edit().putLong("morning_dua_snooze_until", ts).apply()
+
+    fun getMorningDuaStatusLabel(): String {
+        if (isMorningDuaDoneToday()) return "✅ Done"
+        val sn = getMorningDuaSnoozeUntil()
+        if (sn > System.currentTimeMillis()) {
+            val fmt = SimpleDateFormat("hh:mm a", Locale.US).format(Date(sn))
+            return "⏰ $fmt"
+        }
+        return "⏳ Pending"
+    }
+
+    fun isMorningDuaMandatoryNow(): Boolean {
+        if (!isMorningDuaEnabled()) return false
+        ensureInitializedAndRollover()
+        if (isMorningDuaDoneToday()) return false
+        val now = System.currentTimeMillis()
+        val snooze = getMorningDuaSnoozeUntil()
+        if (snooze > now) return false
         val cal = Calendar.getInstance()
+        val h = cal.get(Calendar.HOUR_OF_DAY)
+        val m = cal.get(Calendar.MINUTE)
+        if (h >= 23) return false // 11:00 PM Night Ritual owns 23:00-23:59
+        val startTotal = getMorningDuaStartHour() * 60 + getMorningDuaStartMin()
+        val nowTotal = h * 60 + m
+        return nowTotal >= startTotal
+    }
+
+    // ── 🌙 MANDATORY NIGHT SLEEP DUA (1:00 AM DEFAULT + CUSTOM RESCHEDULE) ──
+    fun isSleepDuaEnabled(): Boolean = prefs.getBoolean("sleep_dua_enabled", true)
+    fun setSleepDuaEnabled(v: Boolean) = prefs.edit().putBoolean("sleep_dua_enabled", v).apply()
+    fun getSleepDuaStartHour(): Int = prefs.getInt("sleep_dua_start_hour", 1).coerceIn(0, 23)
+    fun getSleepDuaStartMin(): Int = prefs.getInt("sleep_dua_start_min", 0).coerceIn(0, 59)
+    fun setSleepDuaStartTime(h: Int, m: Int) {
+        prefs.edit()
+            .putInt("sleep_dua_start_hour", h.coerceIn(0, 23))
+            .putInt("sleep_dua_start_min", m.coerceIn(0, 59))
+            .apply()
+    }
+
+    fun isSleepDuaDoneToday(): Boolean = prefs.getString("sleep_dua_done_date", "") == todayKey()
+    fun markSleepDuaDoneToday() {
+        prefs.edit()
+            .putString("sleep_dua_done_date", todayKey())
+            .putLong("sleep_dua_snooze_until", 0L)
+            .apply()
+    }
+
+    fun getSleepDuaCheck(idx: Int): Boolean = prefs.getBoolean("sleep_dua_chk_${idx}_${todayKey()}", false)
+    fun setSleepDuaCheck(idx: Int, v: Boolean) = prefs.edit().putBoolean("sleep_dua_chk_${idx}_${todayKey()}", v).apply()
+    fun areAllSleepDuasCheckedToday(): Boolean =
+        getSleepDuaCheck(0) && getSleepDuaCheck(1) && getSleepDuaCheck(2) && getSleepDuaCheck(3)
+
+    fun getSleepDuaSnoozeUntil(): Long = prefs.getLong("sleep_dua_snooze_until", 0L)
+    fun setSleepDuaSnoozeUntil(ts: Long) = prefs.edit().putLong("sleep_dua_snooze_until", ts).apply()
+
+    fun isSleepDuaMandatoryNow(): Boolean {
+        if (!isSleepDuaEnabled()) return false
+        ensureInitializedAndRollover()
+        if (isSleepDuaDoneToday()) return false
+        val now = System.currentTimeMillis()
+        val snooze = getSleepDuaSnoozeUntil()
+        if (snooze > now) return false
+        val cal = Calendar.getInstance()
+        val h = cal.get(Calendar.HOUR_OF_DAY)
+        val m = cal.get(Calendar.MINUTE)
+        // If user rescheduled sleep dua to a specific time and it has arrived (between 00:00 and 05:59 or 21:00-23:59)
+        if (snooze > 0L && now >= snooze && (h in 0..5 || h >= 21)) return true
+        val sh = getSleepDuaStartHour()
+        val sm = getSleepDuaStartMin()
+        val nowTotal = h * 60 + m
+        val startTotal = sh * 60 + sm
+        return if (sh in 0..4) {
+            h in 0..4 && nowTotal >= startTotal
+        } else {
+            // Custom pre-midnight bedtime (e.g., 22:30 or 23:30)
+            (h >= 21 && nowTotal >= startTotal) || h in 0..4
+        }
+    }
+
+    // ── 🎬 FULL-TIME CONTENT CREATION MANAGER — FIXED WEEKLY CALENDAR (IST) ──
+    private fun currentWeekKey(): String {
+        val cal = Calendar.getInstance(Locale.US).apply {
+            firstDayOfWeek = Calendar.MONDAY
+            minimalDaysInFirstWeek = 4
+        }
         return "${cal.get(Calendar.YEAR)}_W${cal.get(Calendar.WEEK_OF_YEAR)}"
     }
-    fun getWeeklyLongTarget(): Int = prefs.getInt("vid_long_target", 2).coerceIn(1, 20)
-    fun setWeeklyLongTarget(v: Int) = prefs.edit().putInt("vid_long_target", v.coerceIn(1, 20)).apply()
-    fun getWeeklyShortTarget(): Int = prefs.getInt("vid_short_target", 2).coerceIn(1, 30)
-    fun setWeeklyShortTarget(v: Int) = prefs.edit().putInt("vid_short_target", v.coerceIn(1, 30)).apply()
-    fun getWeeklyLongDone(): Int = prefs.getInt("vid_long_done_${currentWeekKey()}", 0)
-    fun addWeeklyLongDone(delta: Int) {
-        val n = (getWeeklyLongDone() + delta).coerceAtLeast(0)
-        prefs.edit().putInt("vid_long_done_${currentWeekKey()}", n).apply()
+
+    fun getContentWeekSchedule(): List<ContentDayPlan> = listOf(
+        ContentDayPlan(
+            dayKey = "MON",
+            dayName = "Monday",
+            uploadTimeIst = "6:30 PM IST",
+            title = "Short #1 (Standalone trending/gaming news)",
+            platforms = "YouTube Shorts + Instagram Reels",
+            isUploadDay = true,
+            isShortDay = true,
+            needsRelatedLink = false,
+            relatedLongHint = ""
+        ),
+        ContentDayPlan(
+            dayKey = "TUE",
+            dayName = "Tuesday",
+            uploadTimeIst = "6:00 PM IST",
+            title = "Long Video #1 (8–12 min)",
+            platforms = "YouTube",
+            isUploadDay = true,
+            isShortDay = false,
+            needsRelatedLink = false,
+            relatedLongHint = ""
+        ),
+        ContentDayPlan(
+            dayKey = "WED",
+            dayName = "Wednesday",
+            uploadTimeIst = "6:30 PM IST",
+            title = "Short #2 (Best clip repurposed from Long Video #1)",
+            platforms = "YouTube Shorts + Instagram Reels",
+            isUploadDay = true,
+            isShortDay = true,
+            needsRelatedLink = true,
+            relatedLongHint = "Link Tuesday's Long Video #1 in YouTube's \"Related Video\" section"
+        ),
+        ContentDayPlan(
+            dayKey = "THU",
+            dayName = "Thursday",
+            uploadTimeIst = "6:30 PM IST",
+            title = "Short #3 (Standalone hot take/detail)",
+            platforms = "YouTube Shorts + Instagram Reels",
+            isUploadDay = true,
+            isShortDay = true,
+            needsRelatedLink = false,
+            relatedLongHint = ""
+        ),
+        ContentDayPlan(
+            dayKey = "FRI",
+            dayName = "Friday",
+            uploadTimeIst = "6:00 PM IST",
+            title = "Long Video #2 (8–12 min)",
+            platforms = "YouTube",
+            isUploadDay = true,
+            isShortDay = false,
+            needsRelatedLink = false,
+            relatedLongHint = ""
+        ),
+        ContentDayPlan(
+            dayKey = "SAT",
+            dayName = "Saturday",
+            uploadTimeIst = "6:30 PM IST",
+            title = "Short #4 (Best clip repurposed from Long Video #2)",
+            platforms = "YouTube Shorts + Instagram Reels",
+            isUploadDay = true,
+            isShortDay = true,
+            needsRelatedLink = true,
+            relatedLongHint = "Link Friday's Long Video #2 in YouTube's \"Related Video\" section"
+        ),
+        ContentDayPlan(
+            dayKey = "SUN",
+            dayName = "Sunday",
+            uploadTimeIst = "No Upload",
+            title = "Next week's topic research, scripting & analytics review",
+            platforms = "Planning & Strategy",
+            isUploadDay = false,
+            isShortDay = false,
+            needsRelatedLink = false,
+            relatedLongHint = ""
+        )
+    )
+
+    fun getTodayContentDayIndex(): Int {
+        return when (Calendar.getInstance().get(Calendar.DAY_OF_WEEK)) {
+            Calendar.MONDAY -> 0
+            Calendar.TUESDAY -> 1
+            Calendar.WEDNESDAY -> 2
+            Calendar.THURSDAY -> 3
+            Calendar.FRIDAY -> 4
+            Calendar.SATURDAY -> 5
+            else -> 6
+        }
     }
-    fun getWeeklyShortDone(): Int = prefs.getInt("vid_short_done_${currentWeekKey()}", 0)
-    fun addWeeklyShortDone(delta: Int) {
-        val n = (getWeeklyShortDone() + delta).coerceAtLeast(0)
-        prefs.edit().putInt("vid_short_done_${currentWeekKey()}", n).apply()
+
+    fun getTodayContentDayKey(): String = getContentWeekSchedule()[getTodayContentDayIndex()].dayKey
+
+    fun getContentPlanForDay(dayKey: String): ContentDayPlan =
+        getContentWeekSchedule().firstOrNull { it.dayKey == dayKey } ?: getContentWeekSchedule()[getTodayContentDayIndex()]
+
+    fun getTodayContentPlan(): ContentDayPlan = getContentWeekSchedule()[getTodayContentDayIndex()]
+
+    fun getCurrentWeekDayNumbers(): List<Int> {
+        val cal = Calendar.getInstance()
+        val idx = getTodayContentDayIndex() // 0 = Mon .. 6 = Sun
+        cal.add(Calendar.DAY_OF_YEAR, -idx)
+        val nums = mutableListOf<Int>()
+        for (i in 0 until 7) {
+            nums.add(cal.get(Calendar.DAY_OF_MONTH))
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return nums
     }
-    fun getWeeklyInstaShortTarget(): Int = prefs.getInt("vid_insta_short_target", 2).coerceIn(1, 30)
-    fun setWeeklyInstaShortTarget(v: Int) = prefs.edit().putInt("vid_insta_short_target", v.coerceIn(1, 30)).apply()
-    fun getWeeklyInstaShortDone(): Int = prefs.getInt("vid_insta_short_done_${currentWeekKey()}", 0)
-    fun addWeeklyInstaShortDone(delta: Int) {
-        val n = (getWeeklyInstaShortDone() + delta).coerceAtLeast(0)
-        prefs.edit().putInt("vid_insta_short_done_${currentWeekKey()}", n).apply()
+
+    fun getStrictRulesForPlan(plan: ContentDayPlan): List<String> {
+        val rules = mutableListOf<String>()
+        if (plan.isUploadDay) {
+            rules.add("⏰ Schedule upload at least 1 hr early (by 5:00 PM IST) so it goes live on time.")
+            if (plan.isShortDay) {
+                rules.add("🎬 Export clean 9:16 video WITHOUT watermarks & upload separately to YT Shorts + Insta Reels.")
+            }
+            if (plan.needsRelatedLink && plan.relatedLongHint.isNotBlank()) {
+                rules.add("🔗 ${plan.relatedLongHint}.")
+            }
+        } else {
+            rules.add("🧠 Finalize next week's 2 Long + 4 Short topics, scripts & review YouTube + Instagram analytics.")
+        }
+        return rules
     }
+
+    fun getContentDayStatus(dayKey: String): String =
+        prefs.getString("content_cal_${currentWeekKey()}_$dayKey", "") ?: ""
+
+    fun getContentDayMissReason(dayKey: String): String =
+        prefs.getString("content_cal_miss_${currentWeekKey()}_$dayKey", "") ?: ""
+
+    fun setContentDayStatus(dayKey: String, status: String, missReason: String = "") {
+        val wk = currentWeekKey()
+        val ed = prefs.edit().putString("content_cal_${wk}_$dayKey", status)
+        if (status == "MISSED" && missReason.isNotBlank()) {
+            ed.putString("content_cal_miss_${wk}_$dayKey", missReason.trim())
+        } else if (status != "MISSED") {
+            ed.remove("content_cal_miss_${wk}_$dayKey")
+        }
+        if (dayKey == getTodayContentDayKey() && (status == "DONE" || status == "MISSED")) {
+            ed.putString("night_content_done_date", todayKey())
+        }
+        ed.apply()
+    }
+
+    fun isTodayContentCompleted(): Boolean = getContentDayStatus(getTodayContentDayKey()) == "DONE"
+
+    fun getWeeklyContentDoneCount(): Int =
+        getContentWeekSchedule().count { getContentDayStatus(it.dayKey) == "DONE" }
 
     // ── 6-TIME CUSTOM DREAM / MAA-ER KOSTO / VIDEO TARGET POP-UP ─────────────
     fun isDreamPopupsEnabled(): Boolean = prefs.getBoolean("dream_popups_enabled", true)
@@ -1105,65 +1361,6 @@ class TransformStore(context: Context) {
     fun getPrefs(): SharedPreferences = prefs
 
 
-    // ── SELF VIDEO RECORDING CHECK-IN (DEFAULT 6x/DAY, CUSTOMIZABLE) ─────────
-    fun isSelfVideoEnabled(): Boolean = prefs.getBoolean("self_video_enabled", true)
-    fun setSelfVideoEnabled(v: Boolean) = prefs.edit().putBoolean("self_video_enabled", v).apply()
-
-    fun getSelfVideoTimes(): List<String> {
-        val def = "09:15,12:00,14:30,17:00,20:00,22:30"
-        val raw = prefs.getString("self_video_times", def) ?: def
-        val parts = raw.split(",").map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }
-        return if (parts.isNotEmpty()) parts.take(12) else listOf("09:15", "12:00", "14:30", "17:00", "20:00", "22:30")
-    }
-
-    fun setSelfVideoTimes(times: List<String>) {
-        val clean = times.map { it.trim() }.filter { it.matches(Regex("^\\d{2}:\\d{2}$")) }.take(12)
-        if (clean.isNotEmpty()) {
-            prefs.edit().putString("self_video_times", clean.joinToString(",")).apply()
-        }
-    }
-
-    fun getSelfVideoPrompt(): String = prefs.getString(
-        "self_video_prompt",
-        "Camera-r samne bolo Aman: Ekhon porjonto sara din ki korle? Kothay time waste korle, ar porer 2 ghontay ki complete korbe?"
-    ) ?: ""
-
-    fun setSelfVideoPrompt(msg: String) {
-        if (msg.isNotBlank()) prefs.edit().putString("self_video_prompt", msg.trim()).apply()
-    }
-
-    fun getSelfVideoRecords(): JSONArray {
-        val raw = prefs.getString("self_video_logs_json", "[]") ?: "[]"
-        return try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
-    }
-
-    fun addSelfVideoRecord(filePath: String, slot: String) {
-        val arr = getSelfVideoRecords()
-        val nowTime = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-        val obj = JSONObject().apply {
-            put("date", todayKey())
-            put("time", nowTime)
-            put("day", getChallengeDay())
-            put("slot", slot)
-            put("path", filePath)
-        }
-        val next = JSONArray()
-        next.put(obj)
-        val limit = arr.length().coerceAtMost(199)
-        for (i in 0 until limit) next.put(arr.getJSONObject(i))
-        prefs.edit().putString("self_video_logs_json", next.toString()).apply()
-    }
-
-    fun getSelfVideosTodayCount(): Int {
-        val today = todayKey()
-        val arr = getSelfVideoRecords()
-        var cnt = 0
-        for (i in 0 until arr.length()) {
-            if (arr.optJSONObject(i)?.optString("date") == today) cnt++
-        }
-        return cnt
-    }
-
     // ── Idea Vault & Smart Sparks (Auto-Rotating Notification Alerts) ───────
     fun getIdeas(): List<IdeaItem> {
         val raw = prefs.getString("idea_vault_json", "[]") ?: "[]"
@@ -1299,9 +1496,5 @@ class TransformStore(context: Context) {
     fun getGeminiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
     fun setGeminiKey(k: String) = prefs.edit().putString("gemini_api_key", k.trim()).apply()
 
-    fun getElevenLabsKey(): String = prefs.getString("elevenlabs_api_key", "") ?: ""
-    fun setElevenLabsKey(k: String) = prefs.edit().putString("elevenlabs_api_key", k.trim()).apply()
-    // Default popular free premade voice ("Adam" = pNInz6obpgDQGcFmaJgB) — user can paste their own Voice ID!
-    fun getElevenLabsVoiceId(): String = prefs.getString("elevenlabs_voice_id", "pNInz6obpgDQGcFmaJgB") ?: "pNInz6obpgDQGcFmaJgB"
-    fun setElevenLabsVoiceId(v: String) = prefs.edit().putString("elevenlabs_voice_id", v.trim().ifEmpty { "pNInz6obpgDQGcFmaJgB" }).apply()
+
 }

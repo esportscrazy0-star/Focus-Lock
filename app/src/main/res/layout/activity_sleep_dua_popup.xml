@@ -10,7 +10,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="22dp">
+        android:padding="20dp">
 
         <TextView
             android:layout_width="wrap_content"
@@ -18,7 +18,7 @@
             android:background="@drawable/bg_pill_gold"
             android:paddingHorizontal="14dp"
             android:paddingVertical="6dp"
-            android:text="🌙 1:00 AM DAILY SLEEP ALERT &amp; DUA"
+            android:text="🌙 MANDATORY SLEEP DUA &amp; SUNNAH CHECK"
             android:textColor="#05070E"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -26,29 +26,29 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:gravity="center"
-            android:text="GHUMANOR SOMOY HOYE GECHE, AMAN!"
+            android:text="GHUMANOR AGE SOB DUA PORO, AMAN!"
             android:textColor="#FFFFFF"
-            android:textSize="20sp"
+            android:textSize="19sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="Raat 1:00 AM baje. Phone side-e rekhe ghumiye poro — 1:00 AM to 8:30 AM deep sleep chara body recovery ar focus hobe na."
+            android:text="Ghumanor dua na pora porjonto ei popup jabe na. Kaj baki thakle 'Set New Time' diye porer somoy fix koro."
             android:textColor="#94A3B8"
-            android:textSize="13sp" />
+            android:textSize="12sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="16dp"
             android:background="@drawable/bg_card_purple"
             android:orientation="vertical"
-            android:padding="18dp">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="match_parent"
@@ -62,7 +62,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:gravity="center"
                 android:text="اللَّهُمَّ بِاسْمِكَ أَمُوتُ وَأَحْيَا"
                 android:textColor="#FFFFFF"
@@ -72,21 +72,21 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:text="Allahumma bismika amootu wa ahya"
                 android:textColor="#FBBF24"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:gravity="center"
                 android:text="He Allah, Tomar naamei ami ghumacchi ar Tomar naamei abar jagbo."
                 android:textColor="#E2E8F0"
-                android:textSize="13sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -100,20 +100,49 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="✨ SUNNAH SLEEP CHECKLIST"
+                android:text="✨ TICK ALL 4 BEFORE SLEEPING"
                 android:textColor="#34D399"
                 android:textSize="12sp"
                 android:textStyle="bold" />
 
-            <TextView
+            <CheckBox
+                android:id="@+id/cbSleepMainDua"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="• Ayatul Kursi (1x) poro
-• 3 Qul (Surah Ikhlas, Falaq, Nas) poro
-• Dan pashe (right side) shuye ghumao
-• Phone screen bondho kore dure rakho"
-                android:textColor="#CBD5E1"
+                android:layout_marginTop="8dp"
+                android:buttonTint="#34D399"
+                android:text="1. Ghumanor Dua porechi (Allahumma bismika...)"
+                android:textColor="#F8FAFC"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/cbSleepAyatul"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:buttonTint="#34D399"
+                android:text="2. Ayatul Kursi (1x) porechi"
+                android:textColor="#F8FAFC"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/cbSleepThreeQul"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:buttonTint="#34D399"
+                android:text="3. 3 Qul (Surah Ikhlas, Falaq, Nas) porechi"
+                android:textColor="#F8FAFC"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/cbSleepTasbih"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:buttonTint="#34D399"
+                android:text="4. Tasbih-e-Fatima (33 + 33 + 34) porechi"
+                android:textColor="#F8FAFC"
                 android:textSize="13sp" />
         </LinearLayout>
 
@@ -121,12 +150,36 @@
             android:id="@+id/btnSleepDuaDone"
             android:layout_width="match_parent"
             android:layout_height="50dp"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="16dp"
             android:background="@drawable/bg_btn_emerald"
-            android:text="🤲 Dua Porechi — Ekhon Ghumate Jacchi"
+            android:text="🔒 Tick All 4 Duas to Finish"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnSleepDuaReschedule"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_btn_surface"
+            android:text="⏰ Kaj Ache / Pore Ghumabo — Set New Time"
+            android:textAllCaps="false"
+            android:textColor="#FBBF24"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnSleepCloseManual"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_btn_surface"
+            android:text="Close (Manual Preview)"
+            android:textAllCaps="false"
+            android:textColor="#94A3B8"
+            android:textSize="11sp"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

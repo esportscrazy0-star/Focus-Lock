@@ -193,19 +193,16 @@ class TransformForegroundService : Service() {
     private fun enforceViaUsageEngine(pkg: String) {
         if (TransformStore.ESSENTIAL_PACKAGES.contains(pkg) || pkg.contains("launcher") || pkg.contains("inputmethod")) return
 
-        if (store.isNightRitualMandatoryWindow() && !NightRitualPopupActivity.isVisible && !pkg.lowercase().contains("settings")) {
-            val nowMs = System.currentTimeMillis()
-            if (nowMs - lastUsageKickTs >= 5000L) {
-                lastUsageKickTs = nowMs
-                try {
-                    val ni = Intent(this, NightRitualPopupActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        putExtra("mandatory", true)
-                    }
-                    startActivity(ni)
-                } catch (_: Exception) {}
+        if (!store.isInOtaUpdateWindow() && !pkg.lowercase().contains("settings") && !isAnyMandatoryPopupOpen()) {
+            val mandatoryIntent = getActiveMandatoryPopupIntent()
+            if (mandatoryIntent != null) {
+                val nowMs = System.currentTimeMillis()
+                if (nowMs - lastUsageKickTs >= 4000L) {
+                    lastUsageKickTs = nowMs
+                    try { startActivity(mandatoryIntent) } catch (_: Exception) {}
+                }
+                return
             }
-            return
         }
 
         val isInsta = store.isInstagramPkg(pkg)
@@ -427,17 +424,25 @@ class TransformForegroundService : Service() {
         val addWaterIntent = Intent(this, TransformForegroundService::class.java).apply { action = ACTION_ADD_WATER }
         val addWaterPi = PendingIntent.getService(this, 102, addWaterIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
+        val panicIntent = Intent(this, UrgePanicActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("mode", "PANIC")
+        }
+        val panicPi = PendingIntent.getActivity(this, 103, panicIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
         val day = store.getChallengeDay()
+        val cleanDays = store.getNoFapStreakDays()
         val pct = store.getDailyProgressPct()
         val instaState = when { !store.isAnyInstaBlocked() -> "Unblocked"; store.isInstaLockedBefore1PM() -> "Locked <1PM"; else -> "${store.getInstaUsedMin()}/${store.getInstaDailyLimitMin()}m" }
         val iconLabel = if (store.getStatusBarIconMode() == "PCT") "$pct%" else "D$day"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(createStatusBarNumberIcon(iconLabel))
-            .setContentTitle("6-Month Transformation • Day $day/180")
-            .setContentText("Today $pct% • Water ${store.getWaterGlassesToday()}/${store.getWaterTargetGlasses()} • Insta $instaState")
+            .setContentTitle("Day $day/180 • 🔥 Clean $cleanDays/30")
+            .setContentText("Today $pct% • 💧 ${store.getWaterGlassesToday()}/${store.getWaterTargetGlasses()} • Insta $instaState")
             .setContentIntent(pi)
             .addAction(android.R.drawable.ic_input_add, "+1 Glass 💧", addWaterPi)
+            .addAction(android.R.drawable.ic_dialog_alert, "🚨 URGE PANIC", panicPi)
             .setOngoing(true)
             .build()
     }
@@ -452,7 +457,8 @@ class TransformForegroundService : Service() {
         val pct = store.getDailyProgressPct()
         val wDone = store.getWaterGlassesToday()
         val wTot = store.getWaterTargetGlasses()
-        val pillText = "⚡ D$day • $pct% • 💧$wDone/$wTot"
+        val cleanDays = store.getNoFapStreakDays()
+        val pillText = "⚡ D$day • 🔥C$cleanDays/30 • $pct% • 💧$wDone/$wTot"
 
         handler.post {
             try {
@@ -533,6 +539,25 @@ class TransformForegroundService : Service() {
         return nowTotal in targetTotal..(targetTotal + windowMin)
     }
 
+    private fun isAnyMandatoryPopupOpen(): Boolean =
+        NightRitualPopupActivity.isVisible ||
+            MorningDuaPopupActivity.isVisible ||
+            SleepDuaPopupActivity.isVisible ||
+            UrgePanicActivity.isVisible
+
+    private fun getActiveMandatoryPopupIntent(): Intent? {
+        val cls = when {
+            store.isNightRitualMandatoryWindow() -> NightRitualPopupActivity::class.java
+            store.isSleepDuaMandatoryNow() -> SleepDuaPopupActivity::class.java
+            store.isMorningDuaMandatoryNow() -> MorningDuaPopupActivity::class.java
+            else -> null
+        } ?: return null
+        return Intent(this, cls).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("mandatory", true)
+        }
+    }
+
     private fun isDeviceAdminRunning(): Boolean {
         return try {
             val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return false
@@ -585,33 +610,96 @@ class TransformForegroundService : Service() {
             }
         }
 
-        // 1C. 11:00 PM MANDATORY 2-STEP NIGHT RITUAL (Full-Day Journey -> Tomorrow's Detailed Routine)
-        if (store.isNightRitualMandatoryWindow() && !NightRitualPopupActivity.isVisible) {
+        // 1C. MANDATORY POPUPS ENFORCER (Priority: 11PM Night Ritual > Sleep Dua > Morning Dua + 1K Astag + Tasbih)
+        if (!store.isInOtaUpdateWindow() && !isAnyMandatoryPopupOpen()) {
             val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
             if (pm?.isInteractive != false) {
-                val i = Intent(this, NightRitualPopupActivity::class.java).putExtra("mandatory", true)
-                fireReliablePopup(
-                    i,
-                    9350,
-                    "🌙 11:00 PM Night Ritual (Mandatory)",
-                    "Step 1: Full-Day Journey → Step 2: Money Target Check-In → Step 3: Tomorrow Routine!"
-                )
-                return
+                if (store.isNightRitualMandatoryWindow()) {
+                    val i = Intent(this, NightRitualPopupActivity::class.java).putExtra("mandatory", true)
+                    fireReliablePopup(
+                        i,
+                        9350,
+                        "🌙 11:00 PM Night Ritual (Mandatory)",
+                        "Step 1: Clean 30d → Step 2: Content Upload Check → Step 3: Money → Step 4: Routine!"
+                    )
+                    return
+                }
+                if (store.isSleepDuaMandatoryNow()) {
+                    val i = Intent(this, SleepDuaPopupActivity::class.java).putExtra("mandatory", true)
+                    fireReliablePopup(
+                        i,
+                        9360,
+                        "🌙 Mandatory Sleep Dua — Ghumanor Age Poro",
+                        "Sob 4-te Sunnah Dua poro (ba kaj thakle Set New Time koro)!"
+                    )
+                    return
+                }
+                if (store.isMorningDuaMandatoryNow()) {
+                    val i = Intent(this, MorningDuaPopupActivity::class.java).putExtra("mandatory", true)
+                    fireReliablePopup(
+                        i,
+                        9365,
+                        "🌅 Morning Wake-Up Dua + Tasbih + 1K Astag",
+                        "Ghum theke uthar dua, Tasbih ar 1000x Astagfirullah complete koro (ba Set New Time)!"
+                    )
+                    return
+                }
             }
         }
 
-        // 1D. 1:00 AM DAILY BACKGROUND SLEEP ALERT + SUNNAH DUA (Automatic, Zero UI Clutter)
-        if (isWithinWindow("01:00", 5) && !store.hasTriggerFired("sleep_dua_0100")) {
-            store.markTriggerFired("sleep_dua_0100")
-            VibrationHelper.strongAlert(this)
-            val i = Intent(this, SleepDuaPopupActivity::class.java)
-            fireReliablePopup(
-                i,
-                9360,
-                "🌙 1:00 AM — Ghumanor Somoy & Dua",
-                "Allahumma bismika amootu wa ahya — Phone rekhe ghumiye poro!"
-            )
-            return
+        // 1E. 🔥 30-DAY CLEAN CHALLENGE HIGH-RISK GUARD ALERTS (Morning Pledge + Night Danger Guard)
+        if (store.isNoFapGuardEnabled()) {
+            val gTimes = store.getNoFapGuardTimes()
+            gTimes.forEachIndexed { idx, tStr ->
+                val tag = "nofap_guard_${idx}_$tStr"
+                if (isWithinWindow(tStr, 5) && !store.hasTriggerFired(tag)) {
+                    store.markTriggerFired(tag)
+                    VibrationHelper.strongAlert(this)
+                    val d = store.getNoFapStreakDays()
+                    val i = Intent(this, UrgePanicActivity::class.java).apply {
+                        putExtra("mode", "GUARD")
+                        putExtra("slot", "GUARD CHECK ($tStr)")
+                    }
+                    fireReliablePopup(
+                        i,
+                        9380 + idx,
+                        "🔥 30-Day Clean Guard (Day $d/30)",
+                        "Danger time alert ($tStr): Jai hoye jak aaj 100% clean thakbe! Urge asle Panic tap koro."
+                    )
+                    return
+                }
+            }
+        }
+
+        // 1F. 🎬 5:00 PM IST EARLY-SCHEDULE CONTENT MANAGER REMINDER (Rule #1: 1 Hr Early!)
+        if (isWithinWindow("17:00", 6) && !store.hasTriggerFired("content_5pm_reminder") && !store.isTodayContentCompleted()) {
+            store.markTriggerFired("content_5pm_reminder")
+            val plan = store.getTodayContentPlan()
+            val rulesLine = store.getStrictRulesForPlan(plan).joinToString("\n")
+            val title = if (plan.isUploadDay) {
+                "🎬 5:00 PM IST — Schedule Today's Upload (${plan.dayKey})"
+            } else {
+                "📅 Sunday Content Manager — Research & Scripting"
+            }
+            val body = "${plan.title} (${plan.uploadTimeIst} • ${plan.platforms})\n\n$rulesLine"
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putExtra("open_tab", 0)
+            }
+            val openPi = PendingIntent.getActivity(this, 9395, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val notif = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_menu_today)
+                .setContentTitle(title)
+                .setContentText("${plan.title} — Schedule by 5:00 PM IST!")
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setAutoCancel(true)
+                .setContentIntent(openPi)
+                .build()
+            try {
+                getSystemService(NotificationManager::class.java).notify(9395, notif)
+                VibrationHelper.strongAlert(this)
+            } catch (_: Exception) {}
         }
 
         // 2. CUSTOM MEDIA REMINDER VAULT (Video / Photo / Text at Exact Scheduled Time!)
