@@ -594,7 +594,7 @@ class TransformForegroundService : Service() {
                     i,
                     9350,
                     "🌙 11:00 PM Night Ritual (Mandatory)",
-                    "Age Full-Day Journey likho, tarpor Kal-er Routine fix koro!"
+                    "Step 1: Full-Day Journey → Step 2: Money Target Check-In → Step 3: Tomorrow Routine!"
                 )
                 return
             }

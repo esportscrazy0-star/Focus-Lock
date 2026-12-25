@@ -596,14 +596,25 @@ class TransformAccessibilityService : AccessibilityService() {
     private fun isTamperingWithJoinedText(joined: String): Boolean {
         if (joined.isBlank()) return false
 
-        // NEVER block 1-Click OTA Update install screen!
-        val isOtaUpdate = (
-            store.isInOtaUpdateWindow() ||
+        // NEVER block 1-Click OTA Update, Local APK Install, or "Install unknown apps" permission screen!
+        val hasUninstallOrKill = joined.contains("uninstall") ||
+            joined.contains("deactivate") ||
+            joined.contains("force stop") ||
+            joined.contains("clear data") ||
+            joined.contains("clear storage")
+        val isInstallOrUpdateUi = store.isInOtaUpdateWindow() ||
             joined.contains("update this app") ||
             joined.contains("install an update") ||
-            joined.contains("do you want to update")
-        ) && !joined.contains("uninstall") && !joined.contains("deactivate") && !joined.contains("force stop")
-        if (isOtaUpdate) return false
+            joined.contains("do you want to update") ||
+            joined.contains("do you want to install") ||
+            joined.contains("continue installing") ||
+            joined.contains("install unknown apps") ||
+            joined.contains("allow from this source") ||
+            joined.contains("staging app") ||
+            joined.contains("app installed") ||
+            joined.contains("security check") ||
+            (joined.contains("package installer") && !hasUninstallOrKill)
+        if (isInstallOrUpdateUi && !hasUninstallOrKill) return false
 
         val adminOn = isDeviceAdminActive()
 

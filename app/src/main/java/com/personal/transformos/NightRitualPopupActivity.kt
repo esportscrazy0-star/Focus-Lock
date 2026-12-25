@@ -13,6 +13,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -31,10 +32,20 @@ class NightRitualPopupActivity : AppCompatActivity() {
     private lateinit var tvTitle: TextView
     private lateinit var tvSub: TextView
     private lateinit var boxStep1: LinearLayout
-    private lateinit var boxStep2: LinearLayout
+    private lateinit var boxStep2Money: LinearLayout
+    private lateinit var boxStep3: LinearLayout
     private lateinit var etJourney: EditText
     private lateinit var tvCharCount: TextView
     private lateinit var cbAiSummary: CheckBox
+
+    // Step 2: Money Target Check-In
+    private lateinit var tvNightMoneyStats: TextView
+    private lateinit var pbNightMoney: ProgressBar
+    private lateinit var tvNightMoneyMeta: TextView
+    private lateinit var etNightMoneyAmount: EditText
+    private lateinit var etNightMoneyNote: EditText
+
+    // Step 3: Tomorrow Routine
     private lateinit var btnPickTime: Button
     private lateinit var btnPickPillar: Button
     private lateinit var etTaskTitle: EditText
@@ -58,7 +69,13 @@ class NightRitualPopupActivity : AppCompatActivity() {
 
         store = TransformStore(this)
         mandatoryMode = intent.getBooleanExtra("mandatory", true)
-        val startStep = intent.getIntExtra("start_step", if (store.isNightJourneyDoneToday() && !store.isTomorrowRoutineFixedToday()) 2 else 1)
+        val autoStep = when {
+            !store.isNightJourneyDoneToday() -> 1
+            !store.isNightMoneyDoneToday() -> 2
+            !store.isTomorrowRoutineFixedToday() -> 3
+            else -> 1
+        }
+        val startStep = intent.getIntExtra("start_step", autoStep)
 
         if (mandatoryMode) {
             VibrationHelper.strongAlert(this)
@@ -67,10 +84,18 @@ class NightRitualPopupActivity : AppCompatActivity() {
         tvTitle = findViewById(R.id.tvNightRitualTitle)
         tvSub = findViewById(R.id.tvNightRitualSub)
         boxStep1 = findViewById(R.id.boxNightStep1)
-        boxStep2 = findViewById(R.id.boxNightStep2)
+        boxStep2Money = findViewById(R.id.boxNightStep2Money)
+        boxStep3 = findViewById(R.id.boxNightStep3)
         etJourney = findViewById(R.id.etNightJourney)
         tvCharCount = findViewById(R.id.tvNightCharCount)
         cbAiSummary = findViewById(R.id.cbNightAiSummary)
+
+        tvNightMoneyStats = findViewById(R.id.tvNightMoneyStats)
+        pbNightMoney = findViewById(R.id.pbNightMoney)
+        tvNightMoneyMeta = findViewById(R.id.tvNightMoneyMeta)
+        etNightMoneyAmount = findViewById(R.id.etNightMoneyAmount)
+        etNightMoneyNote = findViewById(R.id.etNightMoneyNote)
+
         btnPickTime = findViewById(R.id.btnNightPickTime)
         btnPickPillar = findViewById(R.id.btnNightPickPillar)
         etTaskTitle = findViewById(R.id.etNightTaskTitle)
@@ -92,14 +117,14 @@ class NightRitualPopupActivity : AppCompatActivity() {
                     VibrationHelper.strongAlert(this@NightRitualPopupActivity)
                     Toast.makeText(
                         this@NightRitualPopupActivity,
-                        "🔒 Age Full-Day Journey + Kal-er Routine complete koro, tarpor-i popup jabe!",
+                        "🔒 Pehle Full-Day Journey + Money Log + Kal ka Routine complete karein!",
                         Toast.LENGTH_LONG
                     ).show()
                 }
             }
         })
 
-        // Pre-fill today's journey if already started
+        // STEP 1: Journey
         val existingLog = store.getTodayWorkLog()
         if (existingLog.isNotBlank()) etJourney.setText(existingLog)
         updateCharCounter(etJourney.text.toString())
@@ -115,7 +140,7 @@ class NightRitualPopupActivity : AppCompatActivity() {
             val txt = etJourney.text.toString().trim()
             if (txt.length < MIN_JOURNEY_CHARS) {
                 VibrationHelper.strongAlert(this)
-                Toast.makeText(this, "Full day journey detail-e likho (minimum $MIN_JOURNEY_CHARS characters)!", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Full day journey detail mein likho (minimum $MIN_JOURNEY_CHARS characters)!", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             store.setTodayWorkLog(txt)
@@ -133,10 +158,43 @@ class NightRitualPopupActivity : AppCompatActivity() {
                 }.start()
             }
 
-            Toast.makeText(this, "✅ Step 1 Saved! Ebar Step 2: Kal-er Routine Fix Koro.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "✅ Step 1 Saved! Ab Step 2: Today's Money Check-In.", Toast.LENGTH_SHORT).show()
             showStep(2)
         }
 
+        // STEP 2: Money Target Check-In
+        findViewById<Button>(R.id.btnNightMoneyZero).setOnClickListener { etNightMoneyAmount.setText("0") }
+        findViewById<Button>(R.id.btnNightMoney200).setOnClickListener { etNightMoneyAmount.setText("200") }
+        findViewById<Button>(R.id.btnNightMoney500).setOnClickListener { etNightMoneyAmount.setText("500") }
+        findViewById<Button>(R.id.btnNightMoney1000).setOnClickListener { etNightMoneyAmount.setText("1000") }
+
+        findViewById<Button>(R.id.btnNightMoneyNext).setOnClickListener {
+            val rawAmt = etNightMoneyAmount.text.toString().trim()
+            val alreadyToday = store.getTodayMoneyEarned()
+            if (rawAmt.isEmpty() && alreadyToday <= 0L) {
+                VibrationHelper.strongAlert(this)
+                Toast.makeText(this, "Aaj ka earning likho (agar kuch nahi aaya toh 0 likho)!", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            if (rawAmt.isNotEmpty()) {
+                val parsed = store.parseMoneyAmount(rawAmt)
+                if (parsed == null || parsed < 0L) {
+                    VibrationHelper.strongAlert(this)
+                    Toast.makeText(this, "Valid amount likho (jaise 0, 500, 1.5K, 2500)!", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                val note = etNightMoneyNote.text.toString().trim().ifBlank { if (parsed == 0L) "Night Check-In (₹0)" else "Night Check-In" }
+                if (parsed > 0L || alreadyToday == 0L) {
+                    store.addMoneyEntry(parsed, note)
+                }
+            }
+            store.markNightMoneyDoneToday()
+            VibrationHelper.success(this)
+            Toast.makeText(this, "💰 Step 2 Saved! Ab Step 3: Kal ka Routine Fix Karein.", Toast.LENGTH_SHORT).show()
+            showStep(3)
+        }
+
+        // STEP 3: Tomorrow Routine
         btnPickTime.setOnClickListener {
             TimePickerDialog(this, { _, hr, min ->
                 val amPm = if (hr < 12) "AM" else "PM"
@@ -154,7 +212,7 @@ class NightRitualPopupActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnNightAddTask).setOnClickListener {
             val title = etTaskTitle.text.toString().trim()
             if (title.isBlank()) {
-                Toast.makeText(this, "Kal-er kajer naam likho!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Kal ke kaam ka naam likho!", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val det = etTaskDetail.text.toString().trim()
@@ -195,12 +253,12 @@ class NightRitualPopupActivity : AppCompatActivity() {
             val list = store.getTomorrowRoutineTasks()
             if (list.size < MIN_TOMORROW_TASKS) {
                 VibrationHelper.strongAlert(this)
-                Toast.makeText(this, "Kom-pokkhe $MIN_TOMORROW_TASKS-te detailed task add koro kal-er jonno!", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Kam se kam $MIN_TOMORROW_TASKS detailed tasks add karein kal ke liye!", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
             store.markTomorrowRoutineFixedToday()
             VibrationHelper.success(this)
-            Toast.makeText(this, "✅ Tomorrow's Routine (${list.size} tasks) Locked In! Kal sokale auto-load hobe.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "✅ Night Ritual Complete! Kal subah routine auto-load ho jayega.", Toast.LENGTH_LONG).show()
             finish()
         }
 
@@ -227,18 +285,40 @@ class NightRitualPopupActivity : AppCompatActivity() {
         tvCharCount.setTextColor(Color.parseColor(if (len >= MIN_JOURNEY_CHARS) "#34D399" else "#FBBF24"))
     }
 
+    private fun renderMoneyStep() {
+        val earned = store.getTotalMoneyEarned()
+        val tgt = store.getMoneyTargetRupees()
+        val pct = store.getMoneyProgressPct()
+        val todayEarned = store.getTodayMoneyEarned()
+        val daysLeft = store.getMoneyDaysLeft()
+        val dailyNeed = store.getRequiredDailyMoney()
+        tvNightMoneyStats.text = "💰 ${store.formatInr(earned)} / ${store.formatInr(tgt)} ($pct%)"
+        pbNightMoney.progress = pct
+        tvNightMoneyMeta.text = "Today Logged: ${store.formatInr(todayEarned)}  •  Deadline: ${store.getMoneyDeadlinePretty()} (${daysLeft}d left)\n🎯 Daily Need: ${store.formatInr(dailyNeed)} / day"
+        if (todayEarned > 0L && etNightMoneyAmount.text.isNullOrBlank()) {
+            etNightMoneyAmount.hint = "Already logged ${store.formatInr(todayEarned)} today (add extra or leave blank)"
+        }
+    }
+
     private fun showStep(step: Int) {
-        if (step == 1) {
-            tvTitle.text = "STEP 1/2: DAILY FULL-DAY JOURNEY"
-            tvSub.text = "Aaj sokal theke raat porjonto full day ki korle detail-e likho. Complete na korle popup jabe na!"
-            boxStep1.visibility = View.VISIBLE
-            boxStep2.visibility = View.GONE
-        } else {
-            tvTitle.text = "STEP 2/2: FIX TOMORROW'S ROUTINE"
-            tvSub.text = "Kal sokal theke raat porjonto alada-alada kon kaj korbe time & detail soho setup koro (min $MIN_TOMORROW_TASKS tasks)."
-            boxStep1.visibility = View.GONE
-            boxStep2.visibility = View.VISIBLE
-            renderTomorrowList()
+        boxStep1.visibility = if (step == 1) View.VISIBLE else View.GONE
+        boxStep2Money.visibility = if (step == 2) View.VISIBLE else View.GONE
+        boxStep3.visibility = if (step == 3) View.VISIBLE else View.GONE
+        when (step) {
+            1 -> {
+                tvTitle.text = "STEP 1/3: DAILY FULL-DAY JOURNEY"
+                tvSub.text = "Aaj subah se raat tak full day kya kiya detail mein likho. Complete na karne tak popup nahi jayega!"
+            }
+            2 -> {
+                tvTitle.text = "STEP 2/3: TODAY'S MONEY TARGET LOG"
+                tvSub.text = "Aaj total kitna income hua update karein — daily accountability hi 100K+ target hit karwayegi!"
+                renderMoneyStep()
+            }
+            else -> {
+                tvTitle.text = "STEP 3/3: FIX TOMORROW'S ROUTINE"
+                tvSub.text = "Kal subah se raat tak kya-kya karna hai time & detail ke saath setup karein (min $MIN_TOMORROW_TASKS tasks)."
+                renderTomorrowList()
+            }
         }
     }
 
@@ -249,7 +329,7 @@ class NightRitualPopupActivity : AppCompatActivity() {
         tomorrowContainer.removeAllViews()
         if (list.isEmpty()) {
             val tvEmpty = TextView(this).apply {
-                text = "Ekhono kono task add kora hoyni. Upor theke kal-er kajgulo add koro!"
+                text = "Abhi tak koi task add nahi hua. Upar se kal ke kaam add karein!"
                 setTextColor(Color.parseColor("#94A3B8"))
                 textSize = 12f
                 setPadding(10, 12, 10, 12)

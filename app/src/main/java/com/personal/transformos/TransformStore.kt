@@ -53,6 +53,14 @@ data class IdeaItem(
     val lastRemindedTs: Long
 )
 
+data class MoneyEntry(
+    val id: String,
+    val date: String,
+    val amount: Long,
+    val note: String,
+    val timestamp: Long
+)
+
 class TransformStore(context: Context) {
     private val prefs = context.getSharedPreferences("transform_os_6month_v1", Context.MODE_PRIVATE)
 
@@ -274,15 +282,172 @@ class TransformStore(context: Context) {
         saveTomorrowRoutineTasks(list)
     }
 
-    // ── 11:00 PM Mandatory 2-Step Night Ritual (Journey + Tomorrow's Routine) ─
+    // ── 11:00 PM Mandatory 3-Step Night Ritual (Journey -> Money -> Routine) ──
     fun isNightJourneyDoneToday(): Boolean = prefs.getString("night_journey_done_date", "") == todayKey()
     fun markNightJourneyDoneToday() = prefs.edit().putString("night_journey_done_date", todayKey()).apply()
+    fun isNightMoneyDoneToday(): Boolean = prefs.getString("night_money_done_date", "") == todayKey()
+    fun markNightMoneyDoneToday() = prefs.edit().putString("night_money_done_date", todayKey()).apply()
     fun isTomorrowRoutineFixedToday(): Boolean = prefs.getString("tomorrow_routine_fixed_date", "") == todayKey()
     fun markTomorrowRoutineFixedToday() = prefs.edit().putString("tomorrow_routine_fixed_date", todayKey()).apply()
-    fun isNightRitualCompleteToday(): Boolean = isNightJourneyDoneToday() && isTomorrowRoutineFixedToday()
+    fun isNightRitualCompleteToday(): Boolean =
+        isNightJourneyDoneToday() && isNightMoneyDoneToday() && isTomorrowRoutineFixedToday()
     fun isNightRitualMandatoryWindow(): Boolean {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return h == 23 && !isNightRitualCompleteToday()
+    }
+
+    // ── 💰 CUSTOM MONEY TARGET + DAILY EARNINGS + DEADLINE TRACKER ───────────
+    fun parseMoneyAmount(raw: String): Long? {
+        val s = raw.trim().lowercase(Locale.US)
+            .replace("₹", "").replace("rs.", "").replace("rs", "")
+            .replace(",", "").replace(" ", "")
+        if (s.isEmpty()) return null
+        return try {
+            when {
+                s.endsWith("cr") || s.endsWith("crore") -> {
+                    val num = s.removeSuffix("crore").removeSuffix("cr").toDoubleOrNull() ?: return null
+                    (num * 10_000_000.0).toLong()
+                }
+                s.endsWith("lakh") || s.endsWith("lac") || s.endsWith("l") -> {
+                    val num = s.removeSuffix("lakh").removeSuffix("lac").removeSuffix("l").toDoubleOrNull() ?: return null
+                    (num * 100_000.0).toLong()
+                }
+                s.endsWith("k") -> {
+                    val num = s.removeSuffix("k").toDoubleOrNull() ?: return null
+                    (num * 1_000.0).toLong()
+                }
+                else -> s.toDoubleOrNull()?.toLong()
+            }
+        } catch (_: Exception) { null }
+    }
+
+    fun formatInr(amount: Long): String {
+        val neg = amount < 0L
+        val digits = kotlin.math.abs(amount).toString()
+        val formatted = if (digits.length <= 3) {
+            digits
+        } else {
+            val last3 = digits.substring(digits.length - 3)
+            var rest = digits.substring(0, digits.length - 3)
+            val sb = StringBuilder()
+            while (rest.length > 2) {
+                sb.insert(0, "," + rest.substring(rest.length - 2))
+                rest = rest.substring(0, rest.length - 2)
+            }
+            sb.insert(0, rest)
+            sb.append(",").append(last3)
+            sb.toString()
+        }
+        return if (neg) "-₹$formatted" else "₹$formatted"
+    }
+
+    fun getMoneyTargetRupees(): Long = prefs.getLong("money_target_rupees", 100_000L).coerceAtLeast(100L)
+    fun setMoneyTargetRupees(v: Long) = prefs.edit().putLong("money_target_rupees", v.coerceAtLeast(100L)).apply()
+
+    fun getMoneyDeadlineDate(): String {
+        val saved = prefs.getString("money_deadline_date", "") ?: ""
+        if (saved.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) return saved
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, 180)
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+    }
+
+    fun setMoneyDeadlineDate(yyyyMmDd: String) {
+        if (yyyyMmDd.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$"))) {
+            prefs.edit().putString("money_deadline_date", yyyyMmDd).apply()
+        }
+    }
+
+    fun getMoneyDeadlinePretty(): String {
+        return try {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(getMoneyDeadlineDate())
+            if (d != null) SimpleDateFormat("dd MMM yyyy", Locale.US).format(d) else getMoneyDeadlineDate()
+        } catch (_: Exception) { getMoneyDeadlineDate() }
+    }
+
+    fun getMoneyDaysLeft(): Int {
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val todayMs = sdf.parse(todayKey())?.time ?: System.currentTimeMillis()
+            val deadMs = sdf.parse(getMoneyDeadlineDate())?.time ?: (todayMs + 180L * 86_400_000L)
+            val diff = ((deadMs - todayMs) / 86_400_000L).toInt()
+            diff.coerceAtLeast(0)
+        } catch (_: Exception) { 180 }
+    }
+
+    fun getMoneyEntries(): List<MoneyEntry> {
+        val raw = prefs.getString("money_entries_json", "[]") ?: "[]"
+        val out = mutableListOf<MoneyEntry>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(
+                    MoneyEntry(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        date = o.optString("date", todayKey()),
+                        amount = o.optLong("amount", 0L),
+                        note = o.optString("note", ""),
+                        timestamp = o.optLong("timestamp", 0L)
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    private fun saveMoneyEntries(list: List<MoneyEntry>) {
+        val arr = JSONArray()
+        list.take(500).forEach { e ->
+            arr.put(JSONObject().apply {
+                put("id", e.id)
+                put("date", e.date)
+                put("amount", e.amount)
+                put("note", e.note)
+                put("timestamp", e.timestamp)
+            })
+        }
+        prefs.edit().putString("money_entries_json", arr.toString()).apply()
+    }
+
+    fun addMoneyEntry(amount: Long, note: String = "") {
+        val list = getMoneyEntries().toMutableList()
+        list.add(
+            0,
+            MoneyEntry(
+                id = UUID.randomUUID().toString(),
+                date = todayKey(),
+                amount = amount,
+                note = note.trim(),
+                timestamp = System.currentTimeMillis()
+            )
+        )
+        saveMoneyEntries(list)
+    }
+
+    fun deleteMoneyEntry(id: String) {
+        saveMoneyEntries(getMoneyEntries().filterNot { it.id == id })
+    }
+
+    fun getTotalMoneyEarned(): Long = getMoneyEntries().sumOf { it.amount }.coerceAtLeast(0L)
+
+    fun getTodayMoneyEarned(): Long {
+        val tk = todayKey()
+        return getMoneyEntries().filter { it.date == tk }.sumOf { it.amount }.coerceAtLeast(0L)
+    }
+
+    fun getMoneyRemaining(): Long = (getMoneyTargetRupees() - getTotalMoneyEarned()).coerceAtLeast(0L)
+
+    fun getMoneyProgressPct(): Int {
+        val tgt = getMoneyTargetRupees().coerceAtLeast(1L)
+        return ((getTotalMoneyEarned() * 100L) / tgt).toInt().coerceIn(0, 100)
+    }
+
+    fun getRequiredDailyMoney(): Long {
+        val rem = getMoneyRemaining()
+        if (rem <= 0L) return 0L
+        val days = getMoneyDaysLeft().coerceAtLeast(1)
+        return (rem + days - 1) / days
     }
 
     fun toggleRoutineTask(id: String, done: Boolean) {

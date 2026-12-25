@@ -5,6 +5,7 @@ import java.util.Calendar
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.AlertDialog
+import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
@@ -55,6 +56,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvVideoTargetSummary: TextView
     private lateinit var tvDreamTimesSummary: TextView
     private lateinit var tvTomorrowRoutineStatus: TextView
+    private lateinit var tvMoneyMain: TextView
+    private lateinit var pbMoneyTarget: ProgressBar
+    private lateinit var tvMoneyMeta: TextView
+    private lateinit var tvMoneyDailyNeed: TextView
+    private lateinit var btnMoneyHistory: Button
     private lateinit var tvGymWeightStatus: TextView
     private lateinit var tvGymDaysProgress: TextView
     private lateinit var pbGymDays: ProgressBar
@@ -148,6 +154,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val localApkPickerLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            AppUpdater.installLocalApkUri(this, uri)
+        }
+    }
+
     private val unlockGateLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         loadApps(); refreshUI()
     }
@@ -233,6 +245,11 @@ class MainActivity : AppCompatActivity() {
         tvVideoTargetSummary = findViewById(R.id.tvVideoTargetSummary)
         tvDreamTimesSummary = findViewById(R.id.tvDreamTimesSummary)
         tvTomorrowRoutineStatus = findViewById(R.id.tvTomorrowRoutineStatus)
+        tvMoneyMain = findViewById(R.id.tvMoneyMain)
+        pbMoneyTarget = findViewById(R.id.pbMoneyTarget)
+        tvMoneyMeta = findViewById(R.id.tvMoneyMeta)
+        tvMoneyDailyNeed = findViewById(R.id.tvMoneyDailyNeed)
+        btnMoneyHistory = findViewById(R.id.btnMoneyHistory)
         tvGymWeightStatus = findViewById(R.id.tvGymWeightStatus)
         tvGymDaysProgress = findViewById(R.id.tvGymDaysProgress)
         pbGymDays = findViewById(R.id.pbGymDays)
@@ -581,11 +598,16 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, DreamPopupActivity::class.java).putExtra("slot", "TEST DREAM CHECK"))
         }
 
-        // Plan Tomorrow's Routine / Preview 11 PM Night Ritual
+        // 💰 Money Target Listeners
+        findViewById<Button>(R.id.btnSetMoneyGoal).setOnClickListener { showSetMoneyGoalDialog() }
+        findViewById<Button>(R.id.btnAddMoneyToday).setOnClickListener { showAddMoneyDialog() }
+        btnMoneyHistory.setOnClickListener { showMoneyHistoryDialog() }
+
+        // Plan Tomorrow's Routine / Preview 11 PM Night Ritual (Step 3)
         findViewById<Button>(R.id.btnPlanTomorrowRoutine).setOnClickListener {
             startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
                 putExtra("mandatory", false)
-                putExtra("start_step", 2)
+                putExtra("start_step", 3)
             })
         }
 
@@ -835,6 +857,146 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("SLIPPED (0/7) ✗") { _, _ -> store.updateWeaknessDay(which, false); refreshUI() }
                 .show()
         }.show()
+    }
+
+    private fun renderMoneyCard() {
+        val earned = store.getTotalMoneyEarned()
+        val tgt = store.getMoneyTargetRupees()
+        val pct = store.getMoneyProgressPct()
+        val today = store.getTodayMoneyEarned()
+        val rem = store.getMoneyRemaining()
+        val daysLeft = store.getMoneyDaysLeft()
+        val dailyNeed = store.getRequiredDailyMoney()
+        val entriesCount = store.getMoneyEntries().size
+
+        tvMoneyMain.text = "${store.formatInr(earned)} / ${store.formatInr(tgt)}  ($pct%)"
+        pbMoneyTarget.progress = pct
+        tvMoneyMeta.text = "Today: ${store.formatInr(today)}  •  Left: ${store.formatInr(rem)}  •  By ${store.getMoneyDeadlinePretty()} (${daysLeft}d left)"
+        tvMoneyDailyNeed.text = if (rem <= 0L) {
+            "🏆 TARGET ACHIEVED! Set a bigger next goal!"
+        } else {
+            "🎯 Daily Need: ${store.formatInr(dailyNeed)} / day to hit ${store.formatInr(tgt)}"
+        }
+        btnMoneyHistory.text = "📊 History ($entriesCount)"
+    }
+
+    private fun showSetMoneyGoalDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 12) }
+        val tv1 = TextView(this).apply { text = "Custom Money Target (e.g. 50K, 100K, 1.5L, 250000):" }
+        val etTarget = EditText(this).apply {
+            hint = "100K or 100000"
+            setText(store.getMoneyTargetRupees().toString())
+        }
+
+        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("25K" to 25_000L, "50K" to 50_000L, "100K" to 100_000L, "2L" to 200_000L).forEach { (lbl, amt) ->
+            val b = Button(this).apply {
+                text = lbl
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener { etTarget.setText(amt.toString()) }
+            }
+            quickRow.addView(b)
+        }
+
+        var chosenDate = store.getMoneyDeadlineDate()
+        val tv2 = TextView(this).apply { text = "\nKab tak achieve karna hai? (Target Deadline Date):" }
+        val btnDate = Button(this).apply { text = "📅 Deadline: ${store.getMoneyDeadlinePretty()} ($chosenDate)" }
+        btnDate.setOnClickListener {
+            val parts = chosenDate.split("-")
+            val cal = Calendar.getInstance()
+            val y = parts.getOrNull(0)?.toIntOrNull() ?: cal.get(Calendar.YEAR)
+            val m = (parts.getOrNull(1)?.toIntOrNull() ?: (cal.get(Calendar.MONTH) + 1)) - 1
+            val d = parts.getOrNull(2)?.toIntOrNull() ?: cal.get(Calendar.DAY_OF_MONTH)
+            DatePickerDialog(this, { _, yy, mm, dd ->
+                chosenDate = String.format(Locale.US, "%04d-%02d-%02d", yy, mm + 1, dd)
+                btnDate.text = "📅 Deadline: $chosenDate"
+            }, y, m, d).show()
+        }
+
+        lay.addView(tv1); lay.addView(etTarget); lay.addView(quickRow); lay.addView(tv2); lay.addView(btnDate)
+
+        AlertDialog.Builder(this)
+            .setTitle("💰 Set Custom Money Target & Deadline")
+            .setView(ScrollView(this).apply { addView(lay) })
+            .setPositiveButton("SAVE TARGET") { _, _ ->
+                val parsed = store.parseMoneyAmount(etTarget.text.toString())
+                if (parsed == null || parsed < 100L) {
+                    Toast.makeText(this, "Valid target likho (jaise 100K ya 100000)!", Toast.LENGTH_LONG).show()
+                    return@setPositiveButton
+                }
+                store.setMoneyTargetRupees(parsed)
+                store.setMoneyDeadlineDate(chosenDate)
+                VibrationHelper.success(this)
+                Toast.makeText(this, "💰 Target set: ${store.formatInr(parsed)} by $chosenDate!", Toast.LENGTH_LONG).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showAddMoneyDialog() {
+        val lay = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(44, 24, 44, 12) }
+        val tv1 = TextView(this).apply { text = "Aaj kitna earning aaya? (Custom amount ₹ mein, e.g. 170, 500, 2.5K):" }
+        val etAmt = EditText(this).apply { hint = "e.g. 500 or 1.5K" }
+        val quickRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("+170" to "170", "+500" to "500", "+1K" to "1000", "+5K" to "5000").forEach { (lbl, valStr) ->
+            val b = Button(this).apply {
+                text = lbl
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener { etAmt.setText(valStr) }
+            }
+            quickRow.addView(b)
+        }
+        val tv2 = TextView(this).apply { text = "\nSource / Note (Optional):" }
+        val etNote = EditText(this).apply { hint = "e.g. KRYPTYY Thumbnail, NFC Card, YT, Client" }
+        lay.addView(tv1); lay.addView(etAmt); lay.addView(quickRow); lay.addView(tv2); lay.addView(etNote)
+
+        AlertDialog.Builder(this)
+            .setTitle("💵 Add Today's Earning")
+            .setView(ScrollView(this).apply { addView(lay) })
+            .setPositiveButton("ADD EARNING") { _, _ ->
+                val parsed = store.parseMoneyAmount(etAmt.text.toString())
+                if (parsed == null || parsed <= 0L) {
+                    Toast.makeText(this, "Valid earning amount likho!", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                store.addMoneyEntry(parsed, etNote.text.toString())
+                VibrationHelper.success(this)
+                Toast.makeText(this, "✅ Added ${store.formatInr(parsed)}! Total: ${store.formatInr(store.getTotalMoneyEarned())}", Toast.LENGTH_LONG).show()
+                refreshUI()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showMoneyHistoryDialog() {
+        val list = store.getMoneyEntries()
+        if (list.isEmpty()) {
+            Toast.makeText(this, "Abhi tak koi earning log nahi hua. '+ ₹ Add Today's Earning' tap karein!", Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = list.map { e ->
+            val noteTag = if (e.note.isNotBlank()) " — ${e.note}" else ""
+            "💵 ${e.date}: ${store.formatInr(e.amount)}$noteTag"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("📊 Earnings History (${store.formatInr(store.getTotalMoneyEarned())} total)")
+            .setItems(labels) { _, idx ->
+                val item = list[idx]
+                AlertDialog.Builder(this)
+                    .setTitle("Delete Entry?")
+                    .setMessage("${item.date}: ${store.formatInr(item.amount)} (${item.note.ifBlank { "No note" }})")
+                    .setPositiveButton("Delete") { _, _ ->
+                        store.deleteMoneyEntry(item.id)
+                        Toast.makeText(this, "Entry deleted.", Toast.LENGTH_SHORT).show()
+                        refreshUI()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showDreamPopupCustomizerDialog() {
@@ -1389,7 +1551,15 @@ class MainActivity : AppCompatActivity() {
         val btnPerm = Button(this).apply { text = "🛡 Open 5-Check Shield Permissions Wizard" }
         btnPerm.setOnClickListener { showPermissionsWizard() }
         val btnOtaUpdate = Button(this).apply { text = "🔄 1-CLICK UPDATE APP (AUTO-DOWNLOAD)" }
-        btnOtaUpdate.setOnClickListener { AppUpdater.checkAndInstallUpdate(this) }
+        btnOtaUpdate.setOnClickListener {
+            AppUpdater.checkAndInstallUpdate(this) {
+                localApkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+            }
+        }
+        val btnLocalApk = Button(this).apply { text = "📂 INSTALL DOWNLOADED APK (FROM FILES)" }
+        btnLocalApk.setOnClickListener {
+            localApkPickerLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+        }
 
         val tvAutoBk = TextView(this).apply {
             text = "🛡️ Daily Auto-Backup: ON (Downloads)\nLast Auto-Backup: ${BackupManager.getLastAutoBackupLabel(this@MainActivity)}"
@@ -1401,14 +1571,14 @@ class MainActivity : AppCompatActivity() {
             text = if (isOwner) "☢️ Nuclear OS Uninstall Lock: ACTIVE (100% Unbreakable ✓)" else "☢️ Nuclear OS Uninstall Lock (Optional 1-Line Laptop ADB)"
         }
         btnNuclear.setOnClickListener { showNuclearLockGuideDialog() }
-        val btnTestNight = Button(this).apply { text = "🌙 Test 11:00 PM Night Ritual (Journey → Routine)" }
+        val btnTestNight = Button(this).apply { text = "🌙 Test 11:00 PM Night Ritual (Journey → Money → Routine)" }
         btnTestNight.setOnClickListener {
             startActivity(Intent(this, NightRitualPopupActivity::class.java).apply {
                 putExtra("mandatory", false)
                 putExtra("start_step", 1)
             })
         }
-        lay.addView(btnOtaUpdate); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(btnNuclear); lay.addView(btnTestNight); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(btnPerm)
+        lay.addView(btnOtaUpdate); lay.addView(btnLocalApk); lay.addView(tvAutoBk); lay.addView(btnExport); lay.addView(btnImport); lay.addView(btnTogglePill); lay.addView(btnToggleStatusIcon); lay.addView(btnNuclear); lay.addView(btnTestNight); lay.addView(tv1); lay.addView(etGem); lay.addView(btnTestGem); lay.addView(btnPerm)
 
         val scrollWrap = ScrollView(this).apply { addView(lay) }
         AlertDialog.Builder(this)
@@ -1535,8 +1705,9 @@ class MainActivity : AppCompatActivity() {
         tvTomorrowRoutineStatus.text = if (tomCount > 0) {
             "🌙 Kal-er Routine Ready: $tomCount detailed tasks (Auto-loads at midnight)"
         } else {
-            "🌙 11:00 PM Mandatory Night Check: Journey → Tomorrow's Routine"
+            "🌙 11:00 PM Mandatory Night Check: Journey → Money → Routine"
         }
+        renderMoneyCard()
         renderGymTab()
         TransformWidgetProvider.updateAll(this)
         notifyHudService()
