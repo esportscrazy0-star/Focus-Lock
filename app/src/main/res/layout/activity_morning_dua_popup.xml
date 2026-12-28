@@ -110,7 +110,7 @@
                 android:id="@+id/tvMorningTasbihHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="2️⃣ MORNING TASBIH (33 + 33 + 34)"
+                android:text="2️⃣ MORNING TASBIH (33 + 33 + 34 + 100)"
                 android:textColor="#00E5FF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -266,6 +266,90 @@
                     android:textColor="#04101B"
                     android:textSize="11sp"
                     android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- SubhanAllahi wa bihamdihi 100x (Fixed Morning Sunnah Dhikr) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="10dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="سُبْحَانَ اللَّهِ وَبِحَمْدِهِ"
+                    android:textColor="#FDE68A"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvTasbihBihamdihi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="SubhanAllahi wa bihamdihi (0 / 100)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnBihamdihi1"
+                        android:layout_width="0dp"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_btn_surface"
+                        android:text="+1"
+                        android:textColor="#34D399"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnBihamdihi10"
+                        android:layout_width="0dp"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_btn_surface"
+                        android:text="+10"
+                        android:textColor="#00E5FF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnBihamdihi33"
+                        android:layout_width="0dp"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_btn_surface"
+                        android:text="+33"
+                        android:textColor="#FBBF24"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnBihamdihiDone"
+                        android:layout_width="0dp"
+                        android:layout_height="34dp"
+                        android:layout_weight="1.1"
+                        android:background="@drawable/bg_btn_emerald"
+                        android:text="100✓"
+                        android:textColor="#04101B"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 

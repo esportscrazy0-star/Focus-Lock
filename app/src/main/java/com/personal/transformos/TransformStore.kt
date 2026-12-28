@@ -963,8 +963,18 @@ class TransformStore(context: Context) {
         return next
     }
 
+    fun getMorningTasbihSubhanBihamdihi(): Int = prefs.getInt("morning_tasbih_bihamdihi_${todayKey()}", 0).coerceIn(0, 100)
+    fun addMorningTasbihSubhanBihamdihi(delta: Int): Int {
+        val next = (getMorningTasbihSubhanBihamdihi() + delta).coerceIn(0, 100)
+        prefs.edit().putInt("morning_tasbih_bihamdihi_${todayKey()}", next).apply()
+        return next
+    }
+
     fun isMorningTasbihCompleteToday(): Boolean =
-        getMorningTasbihSubhan() >= 33 && getMorningTasbihAlhamd() >= 33 && getMorningTasbihAllahu() >= 34
+        getMorningTasbihSubhan() >= 33 &&
+            getMorningTasbihAlhamd() >= 33 &&
+            getMorningTasbihAllahu() >= 34 &&
+            getMorningTasbihSubhanBihamdihi() >= 100
 
     fun isMorningAllRequirementsCompleteToday(): Boolean =
         isMorningWakeDuaReadToday() && isMorningTasbihCompleteToday() && getAstagToday() >= 1000

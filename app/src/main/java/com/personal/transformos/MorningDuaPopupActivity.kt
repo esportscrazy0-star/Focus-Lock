@@ -31,6 +31,7 @@ class MorningDuaPopupActivity : AppCompatActivity() {
     private lateinit var tvSubhan: TextView
     private lateinit var tvAlhamd: TextView
     private lateinit var tvAllahu: TextView
+    private lateinit var tvBihamdihi: TextView
     private lateinit var tvAstagCount: TextView
     private lateinit var pbAstag: ProgressBar
     private lateinit var btnComplete: Button
@@ -55,6 +56,7 @@ class MorningDuaPopupActivity : AppCompatActivity() {
         tvSubhan = findViewById(R.id.tvTasbihSubhan)
         tvAlhamd = findViewById(R.id.tvTasbihAlhamd)
         tvAllahu = findViewById(R.id.tvTasbihAllahu)
+        tvBihamdihi = findViewById(R.id.tvTasbihBihamdihi)
         tvAstagCount = findViewById(R.id.tvMorningAstagCount)
         pbAstag = findViewById(R.id.pbMorningAstag)
         btnComplete = findViewById(R.id.btnMorningDuaComplete)
@@ -99,6 +101,11 @@ class MorningDuaPopupActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnAllahu11).setOnClickListener { store.addMorningTasbihAllahu(11); VibrationHelper.tap(this); refreshUI() }
         findViewById<Button>(R.id.btnAllahuDone).setOnClickListener { store.addMorningTasbihAllahu(34); VibrationHelper.success(this); refreshUI() }
 
+        findViewById<Button>(R.id.btnBihamdihi1).setOnClickListener { store.addMorningTasbihSubhanBihamdihi(1); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnBihamdihi10).setOnClickListener { store.addMorningTasbihSubhanBihamdihi(10); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnBihamdihi33).setOnClickListener { store.addMorningTasbihSubhanBihamdihi(33); VibrationHelper.tap(this); refreshUI() }
+        findViewById<Button>(R.id.btnBihamdihiDone).setOnClickListener { store.addMorningTasbihSubhanBihamdihi(100); VibrationHelper.success(this); refreshUI() }
+
         findViewById<Button>(R.id.btnMorningAstag1).setOnClickListener { store.addAstag(1); VibrationHelper.tap(this); refreshUI() }
         findViewById<Button>(R.id.btnMorningAstag10).setOnClickListener { store.addAstag(10); VibrationHelper.tap(this); refreshUI() }
         findViewById<Button>(R.id.btnMorningAstag33).setOnClickListener { store.addAstag(33); VibrationHelper.tap(this); refreshUI() }
@@ -109,7 +116,7 @@ class MorningDuaPopupActivity : AppCompatActivity() {
                 VibrationHelper.strongAlert(this)
                 val missing = mutableListOf<String>()
                 if (!store.isMorningWakeDuaReadToday()) missing.add("Ghum theke uthar dua")
-                if (!store.isMorningTasbihCompleteToday()) missing.add("Tasbih (33+33+34)")
+                if (!store.isMorningTasbihCompleteToday()) missing.add("Tasbih (33+33+34 + SubhanAllahi wa bihamdihi 100x)")
                 if (store.getAstagToday() < 1000) missing.add("1000x Astagfirullah (${store.getAstagToday()}/1000)")
                 Toast.makeText(this, "⏳ Baki ache: ${missing.joinToString(", ")}", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
@@ -142,6 +149,7 @@ class MorningDuaPopupActivity : AppCompatActivity() {
         val s = store.getMorningTasbihSubhan()
         val a = store.getMorningTasbihAlhamd()
         val k = store.getMorningTasbihAllahu()
+        val b = store.getMorningTasbihSubhanBihamdihi()
         val astag = store.getAstagToday()
 
         tvSubhan.text = if (s >= 33) "✅ SubhanAllah (33 / 33)" else "SubhanAllah ($s / 33)"
@@ -150,7 +158,9 @@ class MorningDuaPopupActivity : AppCompatActivity() {
         tvAlhamd.setTextColor(Color.parseColor(if (a >= 33) "#34D399" else "#FFFFFF"))
         tvAllahu.text = if (k >= 34) "✅ Allahu Akbar (34 / 34)" else "Allahu Akbar ($k / 34)"
         tvAllahu.setTextColor(Color.parseColor(if (k >= 34) "#34D399" else "#FFFFFF"))
-        tvTasbihHeader.text = "2️⃣ MORNING TASBIH (${s + a + k} / 100)"
+        tvBihamdihi.text = if (b >= 100) "✅ SubhanAllahi wa bihamdihi (100 / 100)" else "SubhanAllahi wa bihamdihi ($b / 100)"
+        tvBihamdihi.setTextColor(Color.parseColor(if (b >= 100) "#34D399" else "#FFFFFF"))
+        tvTasbihHeader.text = "2️⃣ MORNING TASBIH (${s + a + k + b} / 200)"
 
         tvAstagCount.text = "$astag / 1000"
         pbAstag.progress = astag.coerceAtMost(1000)
@@ -162,7 +172,7 @@ class MorningDuaPopupActivity : AppCompatActivity() {
         } else {
             btnComplete.setBackgroundResource(R.drawable.bg_btn_surface)
             val remAstag = (1000 - astag).coerceAtLeast(0)
-            btnComplete.text = "🔒 Baki: Dua ${if (store.isMorningWakeDuaReadToday()) "✓" else "✗"} • Tasbih ${s + a + k}/100 • Astag -$remAstag"
+            btnComplete.text = "🔒 Baki: Dua ${if (store.isMorningWakeDuaReadToday()) "✓" else "✗"} • Tasbih ${s + a + k + b}/200 • Astag -$remAstag"
         }
     }
 
